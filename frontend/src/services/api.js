@@ -199,3 +199,47 @@ export const setSongOfDay = async (song) => {
   const res = await axios.patch(`${BASE_URL}/profile/song-of-day`, song, { headers: authHeaders() });
   return res.data;
 };
+
+export const getFeed = async () => {
+  const response = await axios.get(`${BASE_URL}/friends/feed`, { headers: authHeaders() });
+  return response.data;
+};
+
+export const getUserActivity = async (userId) => {
+  const response = await axios.get(`${BASE_URL}/activity/user/${userId}`, { headers: authHeaders() });
+  return response.data;
+};
+
+export const getActivityComments = async (activityId) => {
+  const response = await axios.get(`${BASE_URL}/activity/${activityId}/comments`, { headers: authHeaders() });
+  return response.data;
+};
+
+export const addActivityComment = async (activityId, content) => {
+  const response = await axios.post(`${BASE_URL}/activity/${activityId}/comment`, { content }, { headers: authHeaders() });
+  return response.data;
+};
+
+export const deleteActivityComment = async (commentId) => {
+  await axios.delete(`${BASE_URL}/activity/comment/${commentId}`, { headers: authHeaders() });
+};
+
+// Wishes
+export const getWishes = async () => {
+  const response = await axios.get(`${BASE_URL}/wishes/`, { headers: authHeaders() });
+  return response.data;
+};
+
+export const createWish = async (content) => {
+  const response = await axios.post(`${BASE_URL}/wishes/`, { content }, { headers: authHeaders() });
+  return response.data;
+};
+
+export const upvoteWish = async (id) => {
+  const response = await axios.post(`${BASE_URL}/wishes/${id}/upvote`, {}, { headers: authHeaders() });
+  return response.data;
+};
+
+export const deleteWish = async (id) => {
+  await axios.delete(`${BASE_URL}/wishes/${id}`, { headers: authHeaders() });
+};

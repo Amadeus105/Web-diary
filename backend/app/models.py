@@ -122,14 +122,40 @@ class ActivityFeed(Base):
     user_id     = Column(Integer, ForeignKey("users.id"), nullable=False)
     action_type = Column(String, nullable=False)  # "completed" | "wishlist" | "rated"
     item_name   = Column(String, nullable=False)
-    item_type   = Column(String, nullable=False)  # "game" | "book"
+    item_type   = Column(String, nullable=False)
     item_cover  = Column(String, nullable=True)
     rating      = Column(Integer, nullable=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
 
-    owner = relationship("User", back_populates="activity")
+    owner    = relationship("User", back_populates="activity")
+    comments = relationship("ActivityComment", back_populates="activity", cascade="all, delete")
+
+
+class ActivityComment(Base):
+    __tablename__ = "activity_comments"
+
+    id          = Column(Integer, primary_key=True, index=True)
+    activity_id = Column(Integer, ForeignKey("activity_feed.id", ondelete="CASCADE"), nullable=False)
+    user_id     = Column(Integer, ForeignKey("users.id"), nullable=False)
+    content     = Column(Text, nullable=False)
+    created_at  = Column(DateTime(timezone=True), server_default=func.now())
+
+    activity = relationship("ActivityFeed", back_populates="comments")
+    author   = relationship("User")
 
     
+class UserWish(Base):
+    __tablename__ = "user_wishes"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    user_id    = Column(Integer, ForeignKey("users.id"), nullable=False)
+    content    = Column(String(200), nullable=False)
+    upvotes    = Column(Integer, default=0, server_default="0")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    author = relationship("User")
+
+
 class PlotCache(Base):
     __tablename__ = "plot_cache"
 

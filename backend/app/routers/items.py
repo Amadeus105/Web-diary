@@ -10,8 +10,10 @@ from fastapi.responses import StreamingResponse
 router = APIRouter()
 
 
+FEED_LIMIT = 5  # max activity entries per user
+
 def _write_activity(db: Session, user_id: int, item: models.Item):
-    """Record item creation in activity feed."""
+    """Record item in activity feed, keeping only the latest FEED_LIMIT entries."""
     action = "wishlist" if item.status == "wishlist" else "completed"
     entry = models.ActivityFeed(
         user_id=user_id,
@@ -22,6 +24,19 @@ def _write_activity(db: Session, user_id: int, item: models.Item):
         rating=item.rating,
     )
     db.add(entry)
+    db.flush()  # get the new entry's id without committing yet
+
+    # Delete oldest entries if over the limit
+    all_entries = (
+        db.query(models.ActivityFeed)
+        .filter(models.ActivityFeed.user_id == user_id)
+        .order_by(models.ActivityFeed.created_at.desc())
+        .all()
+    )
+    if len(all_entries) > FEED_LIMIT:
+        for old in all_entries[FEED_LIMIT:]:
+            db.delete(old)
+
     db.commit()
 
 
@@ -85,17 +100,7 @@ def mark_complete(
     )
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
-    # Write "completed" activity
-    entry = models.ActivityFeed(
-        user_id=current_user.id,
-        action_type="completed",
-        item_name=item.name,
-        item_type=item.type,
-        item_cover=item.cover_url,
-        rating=item.rating,
-    )
-    db.add(entry)
-    db.commit()
+    _write_activity(db, current_user.id, item)
     return item
 
 @router.patch("/items/{item_id}/toggle-hidden")

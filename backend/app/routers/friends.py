@@ -204,7 +204,7 @@ def friends_feed(
         db.query(models.ActivityFeed)
         .filter(models.ActivityFeed.user_id.in_(friend_ids))
         .order_by(models.ActivityFeed.created_at.desc())
-        .limit(50)
+        .limit(5 * len(friend_ids))
         .all()
     )
 
