@@ -2,27 +2,19 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base
 from .routers import items, suggestions, auth, admin, catalog, music, profile, friends, chat, stats, activity, wishes
-import os
 
-Base.metadata.create_all(bind=engine)
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as e:
+    print(f"Warning: create_all failed: {e}")
 
 app = FastAPI()
-
-# CORS — читаем из env, fallback на localhost для локалки
-origins_env = os.getenv("ALLOWED_ORIGINS", "")
-origins = [o.strip() for o in origins_env.split(",") if o.strip()]
-
-# Всегда добавляем localhost для локальной разработки
-origins += [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=False,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["*"],
 )
 
