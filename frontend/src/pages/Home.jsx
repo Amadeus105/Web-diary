@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { getItems, getSongs, getStats, getWishes, createWish, upvoteWish, deleteWish } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import ChromaGrid from "../components/ChromaGrid";
+import { ChromaGridSkeleton, StatPillSkeleton } from "../components/Skeleton";
 
 const GITHUB_OWNER = "Amadeus105";
 const GITHUB_REPO  = "Web-diary";
@@ -92,13 +93,7 @@ const EmptyState = ({ emoji="✦", text }) => (
   </div>
 );
 
-const Loader = () => (
-  <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:"150px" }}>
-    <div style={{ width:"28px", height:"28px", borderRadius:"50%",
-      border:"3px solid var(--block-border)", borderTopColor:"#7c3aed",
-      animation:"spin 0.8s linear infinite" }} />
-  </div>
-);
+const Loader = ({ columns = 3 }) => <ChromaGridSkeleton columns={columns} />;
 
 /* ── What's New (GitHub commits) ── */
 const WhatsNew = () => {
@@ -745,10 +740,19 @@ const Home = () => {
         {/* Stat Pills */}
         <div className="home-pills" style={{ display:"grid",
           gridTemplateColumns:"repeat(4,1fr)", gap:"12px", marginBottom:"24px" }}>
-          <StatPill emoji="✅" value={stats?.total ?? totalItems} label="Total completed" color="#7c3aed" />
-          <StatPill emoji="🎮" value={stats?.by_type?.find(t=>t.type==="game")?.count ?? games.length} label="Games" color="#7c3aed" />
-          <StatPill emoji="📚" value={stats?.by_type?.find(t=>t.type==="book")?.count ?? books.length} label="Books" color="#10b981" />
-          <StatPill emoji="🎬" value={mediaCount} label="Movies & Anime" color="#ef4444" />
+          {loading ? (
+            <>
+              <StatPillSkeleton /><StatPillSkeleton />
+              <StatPillSkeleton /><StatPillSkeleton />
+            </>
+          ) : (
+            <>
+              <StatPill emoji="✅" value={stats?.total ?? totalItems} label="Total completed" color="#7c3aed" />
+              <StatPill emoji="🎮" value={stats?.by_type?.find(t=>t.type==="game")?.count ?? games.length} label="Games" color="#7c3aed" />
+              <StatPill emoji="📚" value={stats?.by_type?.find(t=>t.type==="book")?.count ?? books.length} label="Books" color="#10b981" />
+              <StatPill emoji="🎬" value={mediaCount} label="Movies & Anime" color="#ef4444" />
+            </>
+          )}
         </div>
 
         {/* Games | Song Widget | Books */}

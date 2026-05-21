@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
-import BookLoader from "../components/BookLoader";
 import { useAuth } from "../context/AuthContext";
+import { ProfileHeaderSkeleton, CardGridSkeleton, ActivitySkeleton } from "../components/Skeleton";
 import {
   getUserActivity, getActivityComments,
   addActivityComment, deleteActivityComment,
@@ -237,11 +237,7 @@ const UserActivityFeed = ({ userId, myId }) => {
         fontWeight:"700", letterSpacing:"0.6px", margin:"0 0 14px" }}>📋 ACTIVITY</p>
 
       {loading ? (
-        <div style={{ display:"flex", justifyContent:"center", padding:"24px" }}>
-          <div style={{ width:"20px", height:"20px", borderRadius:"50%",
-            border:"2px solid var(--block-border)", borderTopColor:"#7c3aed",
-            animation:"spin 0.8s linear infinite" }} />
-        </div>
+        <ActivitySkeleton count={3} />
       ) : activities.length === 0 ? (
         <p style={{ color:"var(--text-color)", opacity:0.3, fontSize:"13px",
           margin:0, textAlign:"center", padding:"16px 0" }}>
@@ -400,8 +396,17 @@ const UserProfilePage = () => {
       .catch(() => setLoading(false));
   }, [username]);
 
-  if (loading) return <BookLoader text="Loading profile..." />;
-  if (!data)   return (
+  if (loading) return (
+    <div style={{ maxWidth:"1100px", margin:"0 auto", padding:"24px 16px 60px" }}>
+      <ProfileHeaderSkeleton />
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 300px", gap:"20px" }}>
+        <CardGridSkeleton count={6} />
+        <ActivitySkeleton count={3} />
+      </div>
+    </div>
+  );
+
+  if (!data) return (
     <div style={{ textAlign:"center", padding:"80px", color:"var(--text-color)", opacity:0.4 }}>
       User not found
     </div>
