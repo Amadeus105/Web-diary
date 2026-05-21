@@ -8,6 +8,29 @@ import FuzzyText from "../components/FuzzyText";
 const GITHUB_OWNER = "Amadeus105";
 const GITHUB_REPO  = "Web-diary";
 
+/* ── Gradient per theme ── */
+const THEME_GRADIENTS = {
+  "light":        ["#7c3aed", "#ec4899", "#f59e0b"],
+  "dark":         ["#e2e8f0", "#94a3b8", "#e2e8f0"],
+  "dark-purple":  ["#c4b5fd", "#f0abfc", "#fbbf24"],
+  "dark-navy":    ["#60a5fa", "#818cf8", "#38bdf8"],
+  "dark-forest":  ["#6ee7b7", "#34d399", "#86efac"],
+};
+
+const useCurrentTheme = () => {
+  const [theme, setTheme] = useState(
+    () => document.documentElement.getAttribute("data-theme") || "light"
+  );
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      setTheme(document.documentElement.getAttribute("data-theme") || "light");
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return theme;
+};
+
 const STYLES = `
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(20px); }
@@ -638,6 +661,8 @@ const SongOfDayWidget = ({ top100 }) => {
 /* ── Main ── */
 const Home = () => {
   const { user: me }          = useAuth();
+  const currentTheme          = useCurrentTheme();
+  const fuzzyGradient         = THEME_GRADIENTS[currentTheme] ?? THEME_GRADIENTS["light"];
   const [games, setGames]     = useState([]);
   const [books, setBooks]     = useState([]);
   const [media, setMedia]     = useState([]);
@@ -729,7 +754,7 @@ const Home = () => {
               enableHover
               fuzzRange={18}
               transitionDuration={200}
-              gradient={["#7c3aed", "#ec4899", "#f59e0b"]}
+              gradient={fuzzyGradient}
             >
               Web Diary
             </FuzzyText>
