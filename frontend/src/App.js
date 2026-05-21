@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
+import { ToastContainer } from "./components/Toast";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 import ParticlesBackground from "./components/Particles";
 import AuroraBackground    from "./components/AuroraBackground";
@@ -68,6 +70,7 @@ function App() {
       }} />
 
 
+      <ToastContainer />
       <CardNavbar theme={theme} toggleTheme={toggleTheme} />
 
       <div style={{
@@ -82,6 +85,7 @@ function App() {
         flexDirection: "column",
       }}>
         <div className="container py-4" style={{ flex: 1 }}>
+          <ErrorBoundary>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
@@ -96,6 +100,7 @@ function App() {
             <Route path="/chat/:partnerId" element={<ChatPage />} />
             <Route path="/u/:username"    element={<UserProfilePage />} />
           </Routes>
+          </ErrorBoundary>
         </div>
         <Footer />
       </div>

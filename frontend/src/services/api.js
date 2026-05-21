@@ -1,11 +1,38 @@
 import axios from "axios";
+import { toast } from "../components/Toast";
 
-// Локально = http://127.0.0.1:8000
-// На проде = твой Render URL (задаётся в .env или Vercel env vars)
 const BASE_URL = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
 
 const getToken = () => localStorage.getItem("token");
 const authHeaders = () => ({ Authorization: `Bearer ${getToken()}` });
+
+// ── Global error interceptor ──────────────────────────────────
+axios.interceptors.response.use(
+  res => res,
+  err => {
+    const status  = err?.response?.status;
+    const detail  = err?.response?.data?.detail;
+
+    if (status === 401) {
+      // Token expired or invalid → logout
+      localStorage.removeItem("token");
+      toast.warning("Сессия истекла — войди снова");
+      setTimeout(() => { window.location.href = "/login"; }, 1500);
+    } else if (status === 403) {
+      toast.error("Нет доступа");
+    } else if (status === 404) {
+      // Silent — handled locally by each function
+    } else if (status === 422) {
+      toast.error(detail || "Неверные данные");
+    } else if (status >= 500) {
+      toast.error("Ошибка сервера — попробуй позже");
+    } else if (!err.response) {
+      toast.error("Нет соединения с сервером");
+    }
+
+    return Promise.reject(err);
+  }
+);
 
 // Auth
 export const register = async (username, password) => {
