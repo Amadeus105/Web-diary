@@ -3,6 +3,7 @@ import { getItems, getSongs, getStats, getWishes, createWish, upvoteWish, delete
 import { useAuth } from "../context/AuthContext";
 import ChromaGrid from "../components/ChromaGrid";
 import { ChromaGridSkeleton, StatPillSkeleton } from "../components/Skeleton";
+import FuzzyText from "../components/FuzzyText";
 
 const GITHUB_OWNER = "Amadeus105";
 const GITHUB_REPO  = "Web-diary";
@@ -719,21 +720,22 @@ const Home = () => {
             )}
           </div>
 
-          <div style={{ display:"inline-flex", alignItems:"center", gap:"8px",
-            padding:"5px 14px", borderRadius:"20px", marginBottom:"16px",
-            background:"rgba(124,58,237,0.1)", border:"1px solid rgba(124,58,237,0.2)" }}>
-            <span style={{ width:"7px", height:"7px", borderRadius:"50%",
-              background:"#10b981", animation:"pulse 2s ease infinite" }} />
-            <span style={{ color:"#7c3aed", fontSize:"12px", fontWeight:"700", letterSpacing:"0.5px" }}>
-              YOUR PERSONAL DIARY
-            </span>
+          <div style={{ margin:"0 0 6px", display:"flex", justifyContent:"center" }}>
+            <FuzzyText
+              fontSize="clamp(38px, 6vw, 62px)"
+              fontWeight={900}
+              baseIntensity={0.08}
+              hoverIntensity={0.35}
+              enableHover
+              fuzzRange={18}
+              transitionDuration={200}
+              gradient={["#7c3aed", "#ec4899", "#f59e0b"]}
+            >
+              Web Diary
+            </FuzzyText>
           </div>
-          <h1 style={{ color:"var(--text-color)", fontSize:"clamp(28px,5vw,42px)",
-            fontWeight:"900", margin:"0 0 10px", letterSpacing:"-1px", lineHeight:1.1 }}>
-            🌐 Web Diary
-          </h1>
-          <p style={{ color:"var(--text-color)", opacity:0.45, fontSize:"15px", margin:0 }}>
-            Everything you've played, read & watched — in one place
+          <p style={{ color:"var(--text-color)", opacity:0.4, fontSize:"15px", margin:0 }}>
+            Everything you've played, read &amp; watched — in one place
           </p>
         </div>
 

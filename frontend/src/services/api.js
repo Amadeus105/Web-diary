@@ -14,10 +14,14 @@ axios.interceptors.response.use(
     const detail  = err?.response?.data?.detail;
 
     if (status === 401) {
-      // Token expired or invalid → logout
-      localStorage.removeItem("token");
-      toast.warning("Сессия истекла — войди снова");
-      setTimeout(() => { window.location.href = "/login"; }, 1500);
+      // Token expired or invalid → logout (but only if not already on login page)
+      const onLoginPage = window.location.pathname === "/login";
+      if (!onLoginPage) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        toast.warning("Сессия истекла — войди снова");
+        setTimeout(() => { window.location.href = "/login"; }, 1500);
+      }
     } else if (status === 403) {
       toast.error("Нет доступа");
     } else if (status === 404) {
