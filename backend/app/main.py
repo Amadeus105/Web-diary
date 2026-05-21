@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base
-from .routers import items, suggestions, auth, admin, catalog, music, profile, friends, chat, stats, activity, wishes
+from .routers import items, suggestions, auth, admin, catalog, music, profile, friends, chat, stats
 
 try:
     Base.metadata.create_all(bind=engine)
@@ -28,5 +28,5 @@ app.include_router(profile.router)
 app.include_router(friends.router)
 app.include_router(chat.router)
 app.include_router(stats.router)
-app.include_router(activity.router)
-app.include_router(wishes.router)
+# app.include_router(activity.router)
+# app.include_router(wishes.router)
