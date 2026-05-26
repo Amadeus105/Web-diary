@@ -747,7 +747,7 @@ const Home = () => {
 
           <div style={{ margin:"0 0 6px", display:"flex", justifyContent:"center" }}>
             <FuzzyText
-              fontSize="clamp(38px, 6vw, 62px)"
+              fontSize="clamp(44px, 6vw, 62px)"
               fontWeight={900}
               baseIntensity={0.08}
               hoverIntensity={0.35}
