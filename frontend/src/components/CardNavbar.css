@@ -299,3 +299,20 @@
 .drop-logout:hover {
   background: rgba(239, 68, 68, 0.08);
 }
+
+/* ── Mobile ── */
+@media (max-width: 540px) {
+  /* Hide username text — only show avatar */
+  .navbar-username {
+    display: none;
+  }
+  .navbar-avatar-btn {
+    padding: 4px;
+    border-radius: 50%;
+  }
+
+  /* Sidebar takes most of the screen on small phones */
+  .sidebar {
+    width: min(280px, 85vw);
+  }
+}

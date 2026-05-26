@@ -6,31 +6,46 @@ from ..auth_utils import get_db, get_current_user
 from pydantic import BaseModel
 import httpx
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 
 # ── Shared helper ────────────────────────────────────────────
-async def call_openrouter(prompt: str, max_tokens: int = 500) -> str:
+async def call_gemini(prompt: str, max_tokens: int = 500) -> str:
+    if not GROQ_API_KEY:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not set")
+
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(
-            "https://openrouter.ai/api/v1/chat/completions",
+            "https://api.groq.com/openai/v1/chat/completions",
             headers={
-                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                "Content-Type": "application/json"
+                "Authorization": f"Bearer {GROQ_API_KEY}",
+                "Content-Type": "application/json",
             },
             json={
-                "model": "openai/gpt-oss-20b:free",
+                "model": "llama-3.3-70b-versatile",
                 "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": max_tokens
+                "max_tokens": max_tokens,
+                "temperature": 0.7,
             }
         )
+
     data = response.json()
-    if "choices" not in data:
-        raise HTTPException(status_code=500, detail=f"OpenRouter error: {data}")
-    return data["choices"][0]["message"]["content"]
+
+    if response.status_code != 200:
+        logger.error("Groq error %s: %s", response.status_code, data)
+        raise HTTPException(status_code=500, detail=f"Groq error: {data}")
+
+    try:
+        return data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError):
+        logger.error("Groq unexpected response: %s", data)
+        raise HTTPException(status_code=500, detail=f"Groq parse error: {data}")
 
 
 # ── AI Recommendations ───────────────────────────────────────
@@ -70,7 +85,7 @@ Title | type | one sentence why they would like it
 
 Where type is exactly "book" or "game"."""
 
-    result = await call_openrouter(prompt, max_tokens=500)
+    result = await call_gemini(prompt, max_tokens=500)
     lines = result.strip().split("\n")
     intro = ""
     suggestions = []
@@ -136,7 +151,7 @@ async def get_plot(
 
     # Нет в кэше — идём в OpenRouter
     prompt  = PROMPTS[lang][media](body.title)
-    summary = await call_openrouter(prompt, max_tokens=300)
+    summary = await call_gemini(prompt, max_tokens=300)
     summary = summary.strip()
 
     # Сохраняем в кэш

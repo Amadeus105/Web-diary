@@ -97,3 +97,48 @@ body {
 [data-theme="dark-purple"] .item { background-color: #1a0d35; }
 [data-theme="dark-navy"] .item    { background-color: #0d1530; }
 [data-theme="dark-forest"] .item  { background-color: #0d2018; }
+
+/* ════════════════════════════════
+   MOBILE
+════════════════════════════════ */
+
+/* FuzzyText canvas не выходит за экран */
+canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 600px) {
+  /* Меньше padding по бокам */
+  .container {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  /* Friends grid → 1 колонка */
+  .friends-layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Catalog search buttons */
+  .catalog-type-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  /* Suggestions grid */
+  .suggestions-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Чуть меньше паддинг у блоков */
+  .glass-block {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  /* На совсем маленьких экранах */
+  .home-pills {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}

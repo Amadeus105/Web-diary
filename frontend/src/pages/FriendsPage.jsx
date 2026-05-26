@@ -126,7 +126,7 @@ const FriendsPage = () => {
           </p>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: "20px", alignItems: "start" }}>
+        <div className="friends-layout" style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: "20px", alignItems: "start" }}>
 
           {/* Left — main content */}
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>

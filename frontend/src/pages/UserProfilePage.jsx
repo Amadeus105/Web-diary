@@ -399,7 +399,7 @@ const UserProfilePage = () => {
   if (loading) return (
     <div style={{ maxWidth:"1100px", margin:"0 auto", padding:"24px 16px 60px" }}>
       <ProfileHeaderSkeleton />
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 300px", gap:"20px" }}>
+      <div className="profile-layout" style={{ display:"grid", gridTemplateColumns:"1fr 300px", gap:"20px" }}>
         <CardGridSkeleton count={6} />
         <ActivitySkeleton count={3} />
       </div>
