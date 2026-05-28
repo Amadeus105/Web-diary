@@ -1,9 +1,20 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { getItems, getSongs, getStats } from "../services/api";
-import { useAuth } from "../context/AuthContext";
+import { motion } from "framer-motion";
 import ChromaGrid from "../components/ChromaGrid";
 import { ChromaGridSkeleton, StatPillSkeleton } from "../components/Skeleton";
 import FuzzyText from "../components/FuzzyText";
+
+/* ── Framer-motion variants ── */
+const container = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.08 } },
+};
+
+const item = {
+  hidden: { opacity: 0, y: 22 },
+  show:   { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } },
+};
 
 const GITHUB_OWNER = "Amadeus105";
 const GITHUB_REPO  = "Web-diary";
@@ -48,11 +59,7 @@ const STYLES = `
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
-.home-card { animation: fadeUp 0.5s ease both; }
-.home-card:nth-child(1) { animation-delay: 0.05s; }
-.home-card:nth-child(2) { animation-delay: 0.12s; }
-.home-card:nth-child(3) { animation-delay: 0.19s; }
-.home-card:nth-child(4) { animation-delay: 0.26s; }
+.home-card { }
 @media (max-width: 900px) {
   .home-main-grid { grid-template-columns: 1fr !important; }
 }
@@ -544,59 +551,65 @@ const Home = () => {
         </div>
 
         {/* Stat Pills */}
-        <div className="home-pills" style={{ display:"grid",
-          gridTemplateColumns:"repeat(4,1fr)", gap:"12px", marginBottom:"24px" }}>
+        <motion.div className="home-pills"
+          variants={container} initial="hidden" animate="show"
+          style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:"12px", marginBottom:"24px" }}>
           {loading ? (
-            <>
-              <StatPillSkeleton /><StatPillSkeleton />
-              <StatPillSkeleton /><StatPillSkeleton />
-            </>
+            <><StatPillSkeleton /><StatPillSkeleton /><StatPillSkeleton /><StatPillSkeleton /></>
           ) : (
             <>
-              <StatPill emoji="✅" value={stats?.total ?? totalItems} label="Total completed" color="#7c3aed" />
-              <StatPill emoji="🎮" value={stats?.by_type?.find(t=>t.type==="game")?.count ?? games.length} label="Games" color="#7c3aed" />
-              <StatPill emoji="📚" value={stats?.by_type?.find(t=>t.type==="book")?.count ?? books.length} label="Books" color="#10b981" />
-              <StatPill emoji="🎬" value={mediaCount} label="Movies & Anime" color="#ef4444" />
+              <motion.div variants={item}><StatPill emoji="✅" value={stats?.total ?? totalItems} label="Total completed" color="#7c3aed" /></motion.div>
+              <motion.div variants={item}><StatPill emoji="🎮" value={stats?.by_type?.find(t=>t.type==="game")?.count ?? games.length} label="Games" color="#7c3aed" /></motion.div>
+              <motion.div variants={item}><StatPill emoji="📚" value={stats?.by_type?.find(t=>t.type==="book")?.count ?? books.length} label="Books" color="#10b981" /></motion.div>
+              <motion.div variants={item}><StatPill emoji="🎬" value={mediaCount} label="Movies & Anime" color="#ef4444" /></motion.div>
             </>
           )}
-        </div>
+        </motion.div>
 
         {/* Games | Song Widget | Books */}
-        <div className="home-main-grid" style={{ display:"grid",
-          gridTemplateColumns:"1fr 280px 1fr", gap:"16px", marginBottom:"16px" }}>
+        <motion.div className="home-main-grid"
+          variants={container} initial="hidden" animate="show"
+          style={{ display:"grid", gridTemplateColumns:"1fr 280px 1fr", gap:"16px", marginBottom:"16px" }}>
 
-          <Block title="🎮 Completed Games" accent="#7c3aed" minHeight="320px">
-            {loading ? <Loader /> : games.length === 0
-              ? <EmptyState emoji="🎮" text="No games completed yet" />
-              : <ChromaGrid items={toGridItems(games,"#7c3aed")} columns={3} rows={2} radius={250} />}
-          </Block>
+          <motion.div variants={item}>
+            <Block title="🎮 Completed Games" accent="#7c3aed" minHeight="320px">
+              {loading ? <Loader /> : games.length === 0
+                ? <EmptyState emoji="🎮" text="No games completed yet" />
+                : <ChromaGrid items={toGridItems(games,"#7c3aed")} columns={3} rows={2} radius={250} />}
+            </Block>
+          </motion.div>
 
-          <SongOfDayWidget top100={top100} />
+          <motion.div variants={item}><SongOfDayWidget top100={top100} /></motion.div>
 
-          <Block title="📚 Completed Books" accent="#10b981" minHeight="320px">
-            {loading ? <Loader /> : books.length === 0
-              ? <EmptyState emoji="📚" text="No books completed yet" />
-              : <ChromaGrid items={toGridItems(books,"#10b981")} columns={3} rows={2} radius={250} />}
-          </Block>
-        </div>
+          <motion.div variants={item}>
+            <Block title="📚 Completed Books" accent="#10b981" minHeight="320px">
+              {loading ? <Loader /> : books.length === 0
+                ? <EmptyState emoji="📚" text="No books completed yet" />
+                : <ChromaGrid items={toGridItems(books,"#10b981")} columns={3} rows={2} radius={250} />}
+            </Block>
+          </motion.div>
+        </motion.div>
 
         {/* Combined Media block */}
-        <div style={{ marginBottom:"16px" }}>
+        <motion.div variants={item} initial="hidden" animate="show" style={{ marginBottom:"16px" }}>
           <Block title="🎬 Watched — Movies · Cartoons · Anime" accent="#ef4444" minHeight="260px">
             {loading ? <Loader /> : media.length === 0
               ? <EmptyState emoji="🎬" text="No movies, cartoons or anime yet" />
               : <ChromaGrid items={toGridItems(media,"#ef4444")} columns={6} rows={1} radius={250} />}
           </Block>
-        </div>
+        </motion.div>
 
         {/* What's New + By Category */}
-        <div className="home-main-grid" style={{ display:"grid",
-          gridTemplateColumns: stats && stats.total > 0 ? "1fr 1fr" : "1fr",
-          gap:"16px", marginBottom:"16px" }}>
+        <motion.div className="home-main-grid"
+          variants={container} initial="hidden" animate="show"
+          style={{ display:"grid",
+            gridTemplateColumns: stats && stats.total > 0 ? "1fr 1fr" : "1fr",
+            gap:"16px", marginBottom:"16px" }}>
 
-          <WhatsNew />
+          <motion.div variants={item}><WhatsNew /></motion.div>
 
           {stats && stats.total > 0 && (
+            <motion.div variants={item}>
             <Block title="🗂 By Category" accent="#7c3aed" minHeight="auto">
               <div style={{ display:"flex", flexDirection:"column", gap:"14px" }}>
                 {stats.by_type.map(t => {
@@ -622,8 +635,9 @@ const Home = () => {
                 })}
               </div>
             </Block>
+            </motion.div>
           )}
-        </div>
+        </motion.div>
 
         {/* Empty banner */}
         {!loading && totalItems === 0 && (

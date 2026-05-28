@@ -20,6 +20,7 @@ import MusicPage from "./pages/MusicPage";
 import FriendsPage     from "./pages/FriendsPage";
 import ChatPage        from "./pages/ChatPage";
 import UserProfilePage from "./pages/UserProfilePage";
+import MiniAssistant   from "./components/MiniAssistant";
 
 const ProtectedRoute = ({ children }) => {
   const { token } = useAuth();
@@ -110,6 +111,7 @@ function App() {
 
       <ToastContainer />
       <CardNavbar theme={theme} toggleTheme={toggleTheme} />
+      <MiniAssistant />
 
       <div style={{
         paddingTop: "80px",
