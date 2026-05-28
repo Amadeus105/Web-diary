@@ -724,7 +724,7 @@ const Home = () => {
       <div style={{ padding:"16px 0 60px" }}>
 
         {/* Hero */}
-        <div style={{ textAlign:"center", marginBottom:"36px", animation:"fadeUp 0.5s ease both", position:"relative" }}>
+        <div style={{ textAlign:"center", marginBottom:"36px", animation:"fadeUp 0.5s ease both", position:"relative", overflow:"hidden" }}>
           {/* Wishes button */}
           <div style={{ position:"absolute", top:0, right:0 }}>
             <button onClick={() => setShowWishes(p => !p)} style={{
@@ -747,12 +747,12 @@ const Home = () => {
 
           <div style={{ margin:"0 0 6px", display:"flex", justifyContent:"center" }}>
             <FuzzyText
-              fontSize="clamp(44px, 6vw, 62px)"
+              fontSize="clamp(52px, 7vw, 68px)"
               fontWeight={900}
               baseIntensity={0.08}
               hoverIntensity={0.35}
               enableHover
-              fuzzRange={18}
+              fuzzRange={10}
               transitionDuration={200}
               gradient={fuzzyGradient}
             >

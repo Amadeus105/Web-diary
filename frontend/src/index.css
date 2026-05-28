@@ -102,10 +102,6 @@ body {
    MOBILE
 ════════════════════════════════ */
 
-/* FuzzyText canvas не выходит за экран */
-canvas {
-  max-width: 100%;
-}
 
 @media (max-width: 600px) {
   /* Меньше padding по бокам */
