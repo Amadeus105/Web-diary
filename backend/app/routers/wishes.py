@@ -78,12 +78,11 @@ def delete_wish(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    w = db.query(models.UserWish).filter(
-        models.UserWish.id == wish_id,
-        models.UserWish.user_id == current_user.id
-    ).first()
+    w = db.query(models.UserWish).filter(models.UserWish.id == wish_id).first()
     if not w:
         raise HTTPException(status_code=404, detail="Not found")
+    if w.user_id != current_user.id and not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Not allowed")
     db.delete(w)
     db.commit()
     return {"message": "Deleted"}

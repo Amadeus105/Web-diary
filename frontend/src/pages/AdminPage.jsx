@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { getAdminUsers, deleteAdminUser, getAdminItems } from "../services/api";
+import { getAdminUsers, deleteAdminUser, getAdminItems, getWishes, deleteWish } from "../services/api";
 
 const STYLES = `
 @keyframes fadeUp {
@@ -75,14 +75,15 @@ const StatCard = ({ emoji, value, label, color, delay }) => (
 const AdminPage = () => {
   const [users, setUsers]   = useState([]);
   const [items, setItems]   = useState([]);
+  const [wishes, setWishes] = useState([]);
   const [search, setSearch] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
-    const [u, i] = await Promise.all([getAdminUsers(), getAdminItems()]);
-    setUsers(u); setItems(i);
+    const [u, i, w] = await Promise.all([getAdminUsers(), getAdminItems(), getWishes()]);
+    setUsers(u); setItems(i); setWishes(w);
     setLoading(false);
   }, []);
 
@@ -130,6 +131,7 @@ const AdminPage = () => {
           <StatCard emoji="👥" value={users.length} label="Total users" color="#7c3aed" delay="0.05s" />
           <StatCard emoji="👑" value={users.filter(u => u.is_admin).length} label="Admins" color="#ef4444" delay="0.10s" />
           <StatCard emoji="📦" value={items.length} label="Total items" color="#10b981" delay="0.15s" />
+          <StatCard emoji="💡" value={wishes.length} label="User wishes" color="#f59e0b" delay="0.20s" />
         </div>
 
         {/* Main block */}
@@ -228,6 +230,81 @@ const AdminPage = () => {
             </div>
           )}
 
+        </div>
+
+        {/* ── Wishes block ── */}
+        <div style={{
+          background: "var(--block-bg)", backdropFilter: "blur(6px)",
+          borderRadius: "20px", border: "1px solid var(--block-border)",
+          padding: "24px", boxShadow: "0 4px 24px rgba(0,0,0,0.07)",
+          animation: "fadeUp 0.4s ease 0.25s both", marginTop: "16px",
+        }}>
+          <h3 style={{ color: "var(--text-color)", fontWeight: "800", fontSize: "15px",
+            margin: "0 0 16px", display: "flex", alignItems: "center", gap: "8px" }}>
+            💡 User Wishes
+            <span style={{ fontSize: "12px", fontWeight: "600", opacity: 0.45 }}>
+              ({wishes.length})
+            </span>
+          </h3>
+
+          {loading ? (
+            <div style={{ textAlign: "center", padding: "30px", color: "var(--text-color)", opacity: 0.35 }}>
+              ⏳
+            </div>
+          ) : wishes.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "30px", color: "var(--text-color)", opacity: 0.3, fontSize: "13px" }}>
+              No wishes yet
+            </div>
+          ) : wishes.map((w, idx) => (
+            <div key={w.id} className="admin-row" style={{
+              display: "flex", alignItems: "flex-start", gap: "12px",
+              padding: "10px 12px", borderRadius: "10px",
+              borderBottom: idx < wishes.length - 1 ? "1px solid var(--block-border)" : "none",
+              animation: `fadeUp 0.3s ease ${idx * 0.04}s both`,
+            }}>
+              {/* Upvotes */}
+              <div style={{
+                minWidth: "40px", display: "flex", flexDirection: "column",
+                alignItems: "center", gap: "2px", flexShrink: 0,
+              }}>
+                <div style={{
+                  background: "rgba(245,158,11,0.15)", borderRadius: "8px",
+                  padding: "4px 8px", fontSize: "12px", fontWeight: "800",
+                  color: "#f59e0b",
+                }}>▲ {w.upvotes}</div>
+              </div>
+
+              {/* Content */}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ color: "var(--text-color)", fontSize: "13px",
+                  margin: "0 0 4px", lineHeight: 1.4, wordBreak: "break-word" }}>
+                  {w.content}
+                </p>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <span style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "11px", fontWeight: "600" }}>
+                    @{w.username}
+                  </span>
+                  <span style={{ color: "var(--text-color)", opacity: 0.25, fontSize: "10px" }}>
+                    {new Date(w.created_at).toLocaleDateString()}
+                  </span>
+                </div>
+              </div>
+
+              {/* Delete */}
+              <div className="row-actions" style={{ opacity: 0, transition: "opacity 0.15s", flexShrink: 0 }}>
+                <button onClick={() => askConfirm(
+                  `Delete wish by @${w.username}?`,
+                  async () => { setConfirm(null); await deleteWish(w.id); setWishes(prev => prev.filter(x => x.id !== w.id)); }
+                )} style={{
+                  padding: "6px 12px", borderRadius: "8px", cursor: "pointer",
+                  border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)",
+                  color: "#ef4444", fontWeight: "700", fontSize: "12px",
+                }}>
+                  🗑 Delete
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { GoArrowUpRight } from "react-icons/go";
 import { useAuth } from "../context/AuthContext";
 import { getProfile } from "../services/api";
+import WishesPanel from "./WishesPanel";
 import "./CardNavbar.css";
 
 const CardNavbar = ({ theme, toggleTheme }) => {
@@ -12,6 +13,7 @@ const CardNavbar = ({ theme, toggleTheme }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [userDropOpen, setUserDropOpen] = useState(false);
+  const [showWishes, setShowWishes]     = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -175,6 +177,9 @@ const CardNavbar = ({ theme, toggleTheme }) => {
               <Link to="/chat" className="drop-item" onClick={() => setUserDropOpen(false)}>
                 💬 Chat
               </Link>
+              <button className="drop-item" onClick={() => { setUserDropOpen(false); setShowWishes(true); }}>
+                💡 Wishes
+              </button>
               <div className="drop-divider" />
               <button className="drop-item drop-logout" onClick={handleLogout}>
                 🚪 Sign out
@@ -195,6 +200,8 @@ const CardNavbar = ({ theme, toggleTheme }) => {
       </div>
 
       <div ref={overlayRef} className="overlay" onClick={toggleMenu} />
+
+      {showWishes && <WishesPanel onClose={() => setShowWishes(false)} />}
 
       {/* Sidebar */}
       <div ref={sidebarRef} className="sidebar">
