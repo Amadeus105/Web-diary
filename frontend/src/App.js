@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "./context/AuthContext";
 import { ToastContainer } from "./components/Toast";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -28,6 +29,43 @@ const ProtectedRoute = ({ children }) => {
 const AdminRoute = ({ children }) => {
   const { user } = useAuth();
   return user?.is_admin ? children : <Navigate to="/" />;
+};
+
+const pageVariants = {
+  initial: { opacity: 0, y: 16 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.25, ease: "easeOut" } },
+  exit:    { opacity: 0, y: -10, transition: { duration: 0.15, ease: "easeIn" } },
+};
+
+const AnimatedRoutes = () => {
+  const location = useLocation();
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={location.pathname}
+        variants={pageVariants}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+        style={{ width: "100%" }}
+      >
+        <Routes location={location}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+          <Route path="/completed" element={<ProtectedRoute><Completed /></ProtectedRoute>} />
+          <Route path="/about" element={<ProtectedRoute><About /></ProtectedRoute>} />
+          <Route path="/suggestions" element={<ProtectedRoute><SuggestionsPage /></ProtectedRoute>} />
+          <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
+          <Route path="/catalog" element={<ProtectedRoute><CatalogPage /></ProtectedRoute>} />
+          <Route path="/music" element={<ProtectedRoute><MusicPage /></ProtectedRoute>} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/chat/:partnerId" element={<ChatPage />} />
+          <Route path="/u/:username" element={<UserProfilePage />} />
+        </Routes>
+      </motion.div>
+    </AnimatePresence>
+  );
 };
 
 const DARK_THEMES = ["dark", "dark-purple", "dark-navy", "dark-forest"];
@@ -86,20 +124,7 @@ function App() {
       }}>
         <div className="container py-4" style={{ flex: 1 }}>
           <ErrorBoundary>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-            <Route path="/completed" element={<ProtectedRoute><Completed /></ProtectedRoute>} />
-            <Route path="/about" element={<ProtectedRoute><About /></ProtectedRoute>} />
-            <Route path="/suggestions" element={<ProtectedRoute><SuggestionsPage /></ProtectedRoute>} />
-            <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
-            <Route path="/catalog" element={<ProtectedRoute><CatalogPage /></ProtectedRoute>} />
-            <Route path="/music" element={<ProtectedRoute><MusicPage /></ProtectedRoute>} />
-            <Route path="/friends"    element={<FriendsPage />} />
-            <Route path="/chat"       element={<ChatPage />} />
-            <Route path="/chat/:partnerId" element={<ChatPage />} />
-            <Route path="/u/:username"    element={<UserProfilePage />} />
-          </Routes>
+            <AnimatedRoutes />
           </ErrorBoundary>
         </div>
         <Footer />
