@@ -27,7 +27,10 @@ axios.interceptors.response.use(
     } else if (status === 404) {
       // Silent — handled locally by each function
     } else if (status === 422) {
-      toast.error(detail || "Неверные данные");
+      const msg = Array.isArray(detail)
+        ? detail[0]?.msg || "Неверные данные"
+        : detail || "Неверные данные";
+      toast.error(msg);
     } else if (status >= 500) {
       toast.error("Ошибка сервера — попробуй позже");
     } else if (!err.response) {
