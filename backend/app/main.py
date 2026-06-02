@@ -33,3 +33,4 @@ app.include_router(chat.router)
 app.include_router(stats.router)
 app.include_router(activity.router)
 app.include_router(wishes.router)
+
