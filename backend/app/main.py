@@ -34,3 +34,4 @@ app.include_router(stats.router)
 app.include_router(activity.router)
 app.include_router(wishes.router)
 
+
