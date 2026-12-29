@@ -1,82 +1,75 @@
-import { useLayoutEffect, useRef, useState, useEffect } from "react";
-import { gsap } from "gsap";
-import { Link, useNavigate } from "react-router-dom";
-import { GoArrowUpRight } from "react-icons/go";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import {
+  PiBooksBold, PiCaretLeftBold, PiChatCircleBold, PiHouseBold, PiInfoBold, PiLightbulbBold,
+  PiMagnifyingGlassBold, PiMoonBold, PiMusicNoteBold, PiNotebookBold, PiShieldCheckBold,
+  PiSignInBold, PiSignOutBold, PiSparkleBold, PiSunBold, PiUserBold, PiUsersBold,
+} from "react-icons/pi";
 import { useAuth } from "../context/AuthContext";
 import { getProfile } from "../services/api";
 import WishesPanel from "./WishesPanel";
+import PlanetMark from "./ui/PlanetMark";
 import "./CardNavbar.css";
 
+/* anim — движение иконки при наведении, см. CardNavbar.css */
+const mainLinks = [
+  { label: "Home",    to: "/",            Icon: PiHouseBold,           anim: "hop" },
+  { label: "Library", to: "/completed",   Icon: PiBooksBold,           anim: "lean" },
+  { label: "Diary",   to: "/diary",       Icon: PiNotebookBold,        anim: "turn" },
+  { label: "Catalog", to: "/catalog",     Icon: PiMagnifyingGlassBold, anim: "scan" },
+  { label: "Ask AI",  to: "/suggestions", Icon: PiSparkleBold,         anim: "spin" },
+  { label: "Music",   to: "/music",       Icon: PiMusicNoteBold,       anim: "sway" },
+];
+
 const CardNavbar = ({ theme, toggleTheme }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState(null);
+  const [isOpen, setIsOpen]             = useState(false);
+  const [scrolled, setScrolled]         = useState(false);
+  const [avatarUrl, setAvatarUrl]       = useState(null);
   const [userDropOpen, setUserDropOpen] = useState(false);
   const [showWishes, setShowWishes]     = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
-  const sidebarRef = useRef(null);
-  const overlayRef = useRef(null);
-  const tlRef = useRef(null);
-  const dropRef = useRef(null);
+  const dropRef   = useRef(null);
+  const openerRef = useRef(null);
+  const panelRef  = useRef(null);
 
-  // Fetch avatar when user changes
   useEffect(() => {
-    if (user) {
-      getProfile()
-        .then((p) => setAvatarUrl(p?.avatar_url || null))
-        .catch(() => setAvatarUrl(null));
-    } else {
-      setAvatarUrl(null);
-    }
+    if (!user) { setAvatarUrl(null); return; }
+    getProfile()
+      .then((p) => setAvatarUrl(p?.avatar_url || null))
+      .catch(() => setAvatarUrl(null));
   }, [user]);
 
-  // Close dropdown on outside click
   useEffect(() => {
-    const handleClick = (e) => {
-      if (dropRef.current && !dropRef.current.contains(e.target)) {
-        setUserDropOpen(false);
-      }
+    const onDown = (e) => {
+      if (dropRef.current && !dropRef.current.contains(e.target)) setUserDropOpen(false);
     };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    const onScroll = () => setScrolled(window.scrollY > 50);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  const closeMenu = useCallback((returnFocus = true) => {
+    setIsOpen(false);
+    if (returnFocus) openerRef.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 50);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    if (!isOpen) return;
+    panelRef.current?.focus({ preventScroll: true });
+    const onKey = (e) => { if (e.key === "Escape") closeMenu(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, closeMenu]);
 
-  useLayoutEffect(() => {
-    const sidebar = sidebarRef.current;
-    const overlay = overlayRef.current;
-
-    gsap.set(sidebar, { x: "-100%" });
-    gsap.set(overlay, { opacity: 0, pointerEvents: "none" });
-
-    const tl = gsap.timeline({ paused: true });
-    tl.to(sidebar, { x: "0%", duration: 0.4, ease: "power3.out" });
-    tl.to(overlay, { opacity: 1, pointerEvents: "auto", duration: 0.3 }, 0);
-
-    tlRef.current = tl;
-    return () => tl.kill();
-  }, []);
-
-  const toggleMenu = () => {
-    const tl = tlRef.current;
-    if (!tl) return;
-    if (!isOpen) {
-      tl.play();
-      setIsOpen(true);
-    } else {
-      tl.reverse();
-      setIsOpen(false);
-      setUserMenuOpen(false);
-    }
-  };
+  // Переход по любой ссылке закрывает меню
+  useEffect(() => { setIsOpen(false); setUserDropOpen(false); }, [pathname]);
 
   const handleLogout = () => {
     logout();
@@ -84,191 +77,108 @@ const CardNavbar = ({ theme, toggleTheme }) => {
     navigate("/login");
   };
 
-  const handleNavClick = () => {
-    toggleMenu();
-    setUserMenuOpen(false);
-  };
-
-  const mainLinks = [
-    { label: "Home", to: "/" },
-    { label: "Completed", to: "/completed" },
-    { label: "AI offer", to: "/suggestions" },
-    { label: "Catalog", to: "/catalog" },
-    { label: "Music", to: "/music" },
-    ...(user?.is_admin ? [{ label: "Admin", to: "/admin" }] : []),
-  ];
-
-  const userLinks = [
-    { label: "Profile", to: user ? `/u/${user.username}` : "/login", emoji: "👤" },
-    { label: "Friends", to: "/friends", emoji: "🤝" },
-    { label: "Chat", to: "/chat", emoji: "💬" },
-    { label: "About", to: "/about", emoji: "ℹ️" },
+  const peopleLinks = [
+    { label: "Profile", to: user ? `/u/${user.username}` : "/login", Icon: PiUserBold, anim: "hop" },
+    { label: "Friends", to: "/friends", Icon: PiUsersBold,       anim: "sway" },
+    { label: "Chat",    to: "/chat",    Icon: PiChatCircleBold,  anim: "hop" },
+    { label: "About",   to: "/about",   Icon: PiInfoBold,        anim: "turn" },
+    ...(user?.is_admin ? [{ label: "Admin", to: "/admin", Icon: PiShieldCheckBold, anim: "lean" }] : []),
   ];
 
   const initials = user?.username?.slice(0, 2).toUpperCase() || "?";
+  const avatar = (kind) => avatarUrl
+    ? <img src={avatarUrl} alt="" className={`${kind}-avatar-img`} />
+    : <span className={`${kind}-avatar-placeholder`}>{initials}</span>;
+
+  const renderLink = ({ label, to, Icon, anim }, i) => (
+    <NavLink key={label} to={to} end={to === "/"} className="side-link" data-anim={anim}
+      style={{ "--i": i }} onClick={() => closeMenu(false)}>
+      <Icon className="side-icon" aria-hidden="true" />
+      <span>{label}</span>
+    </NavLink>
+  );
 
   return (
     <>
-      {/* Hamburger */}
-      <div className="hamburger-button" onClick={toggleMenu}>
-        <div className={`line ${isOpen ? "rotate1" : ""}`} />
-        <div className={`line ${isOpen ? "rotate2" : ""}`} />
-      </div>
+      <button ref={openerRef} type="button" className={`menu-opener ${isOpen ? "is-hidden" : ""}`}
+        aria-label="Open menu" aria-expanded={isOpen} onClick={() => setIsOpen(true)}>
+        <span /><span />
+      </button>
 
-      {/* Site title */}
-      <div
-        style={{
-          position: "fixed",
-          top: "18px",
-          left: "70px",
-          zIndex: 1100,
-          fontWeight: "800",
-          fontSize: "20px",
-          color: "var(--text-color)",
-          letterSpacing: "0.5px",
-          pointerEvents: "none",
-          opacity: isOpen || scrolled ? 0 : 1,
-          transition: "opacity 0.3s ease",
-        }}
-      >
-        🌐 Web Diary
-      </div>
+      <Link to="/" className={`site-title ${isOpen || scrolled ? "is-hidden" : ""}`}>
+        <PlanetMark size={24} /> Web Diary
+      </Link>
 
-      {/* ── Right-side user widget ── */}
       <div className="navbar-user-widget" ref={dropRef}>
-        <button
-          className="navbar-avatar-btn"
-          onClick={() => setUserDropOpen((v) => !v)}
-          title={user ? user.username : "Sign in"}
-        >
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="avatar" className="navbar-avatar-img" />
-          ) : (
-            <div className="navbar-avatar-placeholder">
-              {user ? initials : "?"}
-            </div>
-          )}
-          {user && <span className="navbar-username">{user.username}</span>}
-          {!user && <span className="navbar-username">Sign in</span>}
+        <button type="button" className="navbar-avatar-btn" aria-expanded={userDropOpen}
+          title={user ? user.username : "Sign in"} onClick={() => setUserDropOpen((v) => !v)}>
+          {avatar("navbar")}
+          <span className="navbar-username">{user ? user.username : "Sign in"}</span>
         </button>
 
-        {/* Dropdown */}
         <div className={`navbar-user-drop ${userDropOpen ? "open" : ""}`}>
           {user ? (
             <>
               <div className="drop-header">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="avatar" className="drop-avatar-img" />
-                ) : (
-                  <div className="drop-avatar-placeholder">{initials}</div>
-                )}
+                {avatar("drop")}
                 <div>
                   <div className="drop-username">{user.username}</div>
-                  {user.is_admin && <div className="drop-badge">Admin</div>}
+                  {user.is_admin && <div className="drop-role">Admin</div>}
                 </div>
               </div>
               <div className="drop-divider" />
-              <Link to={`/u/${user.username}`} className="drop-item" onClick={() => setUserDropOpen(false)}>
-                👤 Profile
-              </Link>
-              <Link to="/friends" className="drop-item" onClick={() => setUserDropOpen(false)}>
-                🤝 Friends
-              </Link>
-              <Link to="/chat" className="drop-item" onClick={() => setUserDropOpen(false)}>
-                💬 Chat
-              </Link>
-              <button className="drop-item" onClick={() => { setUserDropOpen(false); setShowWishes(true); }}>
-                💡 Wishes
+              <Link to={`/u/${user.username}`} className="drop-item"><PiUserBold /> Profile</Link>
+              <Link to="/friends" className="drop-item"><PiUsersBold /> Friends</Link>
+              <Link to="/chat" className="drop-item"><PiChatCircleBold /> Chat</Link>
+              <button type="button" className="drop-item"
+                onClick={() => { setUserDropOpen(false); setShowWishes(true); }}>
+                <PiLightbulbBold /> Wishes
               </button>
               <div className="drop-divider" />
-              <button className="drop-item drop-logout" onClick={handleLogout}>
-                🚪 Sign out
+              <button type="button" className="drop-item drop-logout" onClick={handleLogout}>
+                <PiSignOutBold /> Sign out
               </button>
             </>
           ) : (
-            <>
-              <div className="drop-header" style={{ justifyContent: "center" }}>
-                <div className="drop-avatar-placeholder">?</div>
-              </div>
-              <div className="drop-divider" />
-              <Link to="/login" className="drop-item" onClick={() => setUserDropOpen(false)}>
-                🔑 Sign in
-              </Link>
-            </>
+            <Link to="/login" className="drop-item"><PiSignInBold /> Sign in</Link>
           )}
         </div>
       </div>
-
-      <div ref={overlayRef} className="overlay" onClick={toggleMenu} />
 
       {showWishes && <WishesPanel onClose={() => setShowWishes(false)} />}
 
-      {/* Sidebar */}
-      <div ref={sidebarRef} className="sidebar">
-        <h2 className="logo">🌐 Web-Diary</h2>
+      <div className={`side-overlay ${isOpen ? "is-open" : ""}`} onClick={() => closeMenu()} />
 
-        <div className="nav-links">
-          {mainLinks.map((item) => (
-            <Link key={item.label} to={item.to} onClick={handleNavClick} className="nav-link">
-              {item.label}
-              <GoArrowUpRight />
-            </Link>
-          ))}
-
-          {/* User submenu */}
-          <div className="nav-submenu-wrapper">
-            <button
-              className="nav-link nav-link-btn"
-              onClick={() => setUserMenuOpen((v) => !v)}
-            >
-              <span>👤 User</span>
-              <span
-                style={{
-                  transform: userMenuOpen ? "rotate(90deg)" : "rotate(0deg)",
-                  transition: "transform 0.25s ease",
-                  display: "inline-block",
-                  fontSize: "18px",
-                }}
-              >
-                ›
-              </span>
-            </button>
-
-            <div
-              className="nav-submenu"
-              style={{
-                maxHeight: userMenuOpen ? "200px" : "0px",
-                opacity: userMenuOpen ? 1 : 0,
-                overflow: "hidden",
-                transition: "max-height 0.3s ease, opacity 0.25s ease",
-              }}
-            >
-              {userLinks.map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  onClick={handleNavClick}
-                  className="nav-link nav-sublink"
-                >
-                  <span>{item.emoji} {item.label}</span>
-                  <GoArrowUpRight size={14} />
-                </Link>
-              ))}
-            </div>
-          </div>
+      <nav ref={panelRef} className={`side ${isOpen ? "is-open" : ""}`} aria-label="Main menu"
+        inert={!isOpen} tabIndex={-1}>
+        <div className="side-head">
+          <PlanetMark size={28} />
+          <strong>Web Diary</strong>
+          <button type="button" className="side-fold" aria-label="Close menu" onClick={() => closeMenu()}>
+            <PiCaretLeftBold />
+          </button>
         </div>
 
-        <div style={{ marginTop: "auto" }}>
-          <button className="theme-button" onClick={toggleTheme}>
-            {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+        <div className="side-links">{mainLinks.map(renderLink)}</div>
+        <div className="side-links side-people">
+          {peopleLinks.map((link, i) => renderLink(link, mainLinks.length + i))}
+        </div>
+
+        <div className="side-foot">
+          <button type="button" className="side-link" data-anim="spin" onClick={toggleTheme}>
+            {theme === "light"
+              ? <PiMoonBold className="side-icon" aria-hidden="true" />
+              : <PiSunBold className="side-icon" aria-hidden="true" />}
+            <span>{theme === "light" ? "Dark theme" : "Light theme"}</span>
           </button>
           {user && (
-            <button className="theme-button mt-2" onClick={handleLogout}>
-              🚪 Logout ({user.username})
+            <button type="button" className="side-link is-quiet" data-anim="scan" onClick={handleLogout}>
+              <PiSignOutBold className="side-icon" aria-hidden="true" />
+              <span>Sign out</span>
             </button>
           )}
         </div>
-      </div>
+      </nav>
     </>
   );
 };

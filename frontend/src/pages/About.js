@@ -209,7 +209,7 @@ const About = () => {
               <li>🐘 Database: PostgreSQL</li>
               <li>🐳 Deployment: Docker</li>
               <li>🔐 Auth: JWT</li>
-              <li>🤖 AI: OpenRouter</li>
+              <li>🤖 AI: Groq</li>
             </ul>
           </div>
         </div>

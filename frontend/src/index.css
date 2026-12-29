@@ -1,6 +1,6 @@
 :root {
-  --bg-color: #f0f0f5;
-  --text-color: #1a1a2e;
+  --bg-color: #efe8ed;
+  --text-color: #211a2b;
   --sidebar-bg: #ffffff;
   --button-bg: #111111;
   --button-text: #ffffff;
@@ -8,6 +8,30 @@
   --block-border: rgba(0, 0, 0, 0.08);
   --vignette-color: rgba(0, 0, 0, 0.08);
   --animated-item-bg: rgba(0,0,0,0.03);
+
+  /* Общие цвета и шрифты новых страниц. --surface непрозрачный: для окон и меню */
+  --surface: #fffcfd;
+  --surface-2: #f4edf2;
+  --line: rgba(45, 20, 60, 0.13);
+  --muted: rgba(33, 26, 43, 0.66);
+  --accent: #6d3fc0;
+  --on-accent: #ffffff;
+  --cloth: #4a2f6b;
+  --cloth-deep: #33204d;
+  --foil: #e2c68c;
+  --danger: #c0342f;
+  --font: "Onest", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Unbounded", "Onest", "Segoe UI", sans-serif;
+}
+
+:root[data-theme^="dark"] {
+  --surface: #1a181f;
+  --surface-2: #25222c;
+  --line: rgba(255, 255, 255, 0.13);
+  --muted: rgba(255, 255, 255, 0.66);
+  --accent: #b394f2;
+  --on-accent: #17101f;
+  --danger: #ff8a80;
 }
 
 [data-theme="dark"] {
@@ -24,7 +48,7 @@
 
 body {
   margin: 0;
-  font-family: sans-serif;
+  font-family: var(--font);
   background-color: var(--bg-color);
   color: var(--text-color);
   transition: background-color 0.3s, color 0.3s;
@@ -137,3 +161,7 @@ body {
     grid-template-columns: 1fr 1fr !important;
   }
 }
+
+/* Оттенки тёмных тем для новых страниц */
+:root[data-theme="dark"]        { --cloth: #3b3a44; --cloth-deep: #24232b; }
+:root[data-theme="dark-purple"] { --surface: #1c1430; --surface-2: #281d42; }

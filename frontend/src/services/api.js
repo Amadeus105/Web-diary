@@ -13,6 +13,9 @@ axios.interceptors.response.use(
     const status  = err?.response?.status;
     const detail  = err?.response?.data?.detail;
 
+    // Фоновые запросы сами сообщают об ошибке
+    if (err?.config?.silent && status !== 401) return Promise.reject(err);
+
     if (status === 401) {
       // Token expired or invalid → logout (but only if not already on login page)
       const onLoginPage = window.location.pathname === "/login";
@@ -96,7 +99,7 @@ export const getAISuggestions = async (filterType) => {
   const response = await axios.post(
     `${BASE_URL}/suggestions/ai?filter_type=${filterType}`,
     {},
-    { headers: authHeaders() }
+    { headers: authHeaders(), silent: true }
   );
   return response.data;
 };
@@ -105,7 +108,7 @@ export const getPlot = async (title, mediaType, language) => {
   const response = await axios.post(
     `${BASE_URL}/suggestions/plot`,
     { title, media_type: mediaType, language },
-    { headers: authHeaders() }
+    { headers: authHeaders(), silent: true }
   );
   return response.data;
 };
@@ -138,35 +141,35 @@ export const getMe = async (token) => {
 
 export const searchBooks = async (query) => {
   const response = await axios.get(`${BASE_URL}/catalog/books`, {
-    params: { q: query }, headers: authHeaders()
+    params: { q: query }, headers: authHeaders(), silent: true
   });
   return response.data;
 };
 
 export const searchGames = async (query) => {
   const response = await axios.get(`${BASE_URL}/catalog/games`, {
-    params: { q: query }, headers: authHeaders()
+    params: { q: query }, headers: authHeaders(), silent: true
   });
   return response.data;
 };
 
 export const searchMovies = async (query) => {
   const response = await axios.get(`${BASE_URL}/catalog/movies`, {
-    params: { q: query }, headers: authHeaders()
+    params: { q: query }, headers: authHeaders(), silent: true
   });
   return response.data;
 };
 
 export const searchCartoons = async (query) => {
   const response = await axios.get(`${BASE_URL}/catalog/cartoons`, {
-    params: { q: query }, headers: authHeaders()
+    params: { q: query }, headers: authHeaders(), silent: true
   });
   return response.data;
 };
 
 export const searchAnime = async (query) => {
   const response = await axios.get(`${BASE_URL}/catalog/anime`, {
-    params: { q: query }, headers: authHeaders()
+    params: { q: query }, headers: authHeaders(), silent: true
   });
   return response.data;
 };
@@ -178,6 +181,11 @@ export const toggleItemHidden = async (id) => {
 
 export const setHiddenCategories = async (categories) => {
   const response = await axios.patch(`${BASE_URL}/profile/hidden-categories`, { categories }, { headers: authHeaders() });
+  return response.data;
+};
+
+export const setProfilePrivacy = async (isPrivate) => {
+  const response = await axios.patch(`${BASE_URL}/profile/privacy`, { is_private: isPrivate }, { headers: authHeaders() });
   return response.data;
 };
 
@@ -276,4 +284,24 @@ export const upvoteWish = async (id) => {
 
 export const deleteWish = async (id) => {
   await axios.delete(`${BASE_URL}/wishes/${id}`, { headers: authHeaders() });
+};
+
+// Diary
+export const getDiaryPages = async () => {
+  const response = await axios.get(`${BASE_URL}/diary/`, { headers: authHeaders() });
+  return response.data;
+};
+
+export const addDiaryPage = async (page = {}) => {
+  const response = await axios.post(`${BASE_URL}/diary/`, page, { headers: authHeaders() });
+  return response.data;
+};
+
+export const updateDiaryPage = async (id, data) => {
+  const response = await axios.put(`${BASE_URL}/diary/${id}`, data, { headers: authHeaders(), silent: true });
+  return response.data;
+};
+
+export const deleteDiaryPage = async (id) => {
+  await axios.delete(`${BASE_URL}/diary/${id}`, { headers: authHeaders() });
 };

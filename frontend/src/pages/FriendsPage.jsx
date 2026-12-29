@@ -53,14 +53,17 @@ const FriendsPage = () => {
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
-    const [f, r, fd] = await Promise.all([
-      axios.get(`${BASE_URL}/friends/`, { headers: H() }),
-      axios.get(`${BASE_URL}/friends/requests`, { headers: H() }),
-      axios.get(`${BASE_URL}/friends/feed`, { headers: H() }),
-    ]);
-    setFriends(f.data);
-    setRequests(r.data);
-    setFeed(fd.data);
+    // Сообщение об ошибке показывает общий обработчик в api.js, здесь важно не уронить страницу
+    try {
+      const [f, r, fd] = await Promise.all([
+        axios.get(`${BASE_URL}/friends/`, { headers: H() }),
+        axios.get(`${BASE_URL}/friends/requests`, { headers: H() }),
+        axios.get(`${BASE_URL}/friends/feed`, { headers: H() }),
+      ]);
+      setFriends(f.data);
+      setRequests(r.data);
+      setFeed(fd.data);
+    } catch {}
     setLoading(false);
   }, []);
 
@@ -69,24 +72,26 @@ const FriendsPage = () => {
   const doSearch = async (q) => {
     if (!q.trim()) { setSearchResults([]); return; }
     setSearching(true);
-    const res = await axios.get(`${BASE_URL}/friends/search?q=${q}`, { headers: H() });
-    setSearchResults(res.data);
+    try {
+      const res = await axios.get(`${BASE_URL}/friends/search`, { params: { q }, headers: H() });
+      setSearchResults(res.data);
+    } catch {}
     setSearching(false);
   };
 
   const sendRequest = async (username) => {
-    await axios.post(`${BASE_URL}/friends/request/${username}`, {}, { headers: H() });
+    try { await axios.post(`${BASE_URL}/friends/request/${username}`, {}, { headers: H() }); } catch {}
     doSearch(search);
     fetchAll();
   };
 
   const acceptRequest = async (id) => {
-    await axios.post(`${BASE_URL}/friends/accept/${id}`, {}, { headers: H() });
+    try { await axios.post(`${BASE_URL}/friends/accept/${id}`, {}, { headers: H() }); } catch {}
     fetchAll();
   };
 
   const removeFriend = async (id) => {
-    await axios.delete(`${BASE_URL}/friends/${id}`, { headers: H() });
+    try { await axios.delete(`${BASE_URL}/friends/${id}`, { headers: H() }); } catch {}
     fetchAll();
   };
 

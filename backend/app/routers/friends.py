@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from .. import models, schemas
 from ..auth_utils import get_db, get_current_user
-import json
+from ..visibility import are_friends, hidden_categories, visible_activities
 
 router = APIRouter(prefix="/friends", tags=["friends"])
 
@@ -209,7 +209,7 @@ def friends_feed(
     )
 
     result = []
-    for a in activities:
+    for a in visible_activities(db, activities, current_user.id):
         profile = a.owner.profile
         result.append({
             "id": a.id,
@@ -238,30 +238,13 @@ def public_profile(
         raise HTTPException(status_code=404, detail="User not found")
 
     # Check friendship for private accounts
-    is_friend = False
-    if user.id != current_user.id:
-        f = db.query(models.Friendship).filter(
-            (
-                (models.Friendship.requester_id == current_user.id) &
-                (models.Friendship.addressee_id == user.id)
-            ) | (
-                (models.Friendship.requester_id == user.id) &
-                (models.Friendship.addressee_id == current_user.id)
-            ),
-            models.Friendship.status == "accepted"
-        ).first()
-        is_friend = f is not None
+    is_friend = user.id != current_user.id and are_friends(db, current_user.id, user.id)
 
     profile = user.profile
 
     # Parse hidden categories set by the profile owner
-    hidden_cats = []
+    hidden_cats = hidden_categories(profile)
     viewing_own = (user.id == current_user.id)
-    if profile and profile.hidden_categories:
-        try:
-            hidden_cats = json.loads(profile.hidden_categories)
-        except Exception:
-            hidden_cats = []
 
     items = None
     if not user.is_private or is_friend or viewing_own:

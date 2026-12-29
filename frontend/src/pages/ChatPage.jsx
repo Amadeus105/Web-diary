@@ -92,7 +92,12 @@ const ChatPage = () => {
   const wsRef        = useRef(null);
   const partnerIdRef = useRef(partnerId);
   const myIdRef      = useRef(null);
-  const endRef       = useRef(null);
+  const endRef        = useRef(null);
+  const scrollBoxRef  = useRef(null);
+  // Tracks whether the user was already near the bottom of the chat right
+  // before new messages arrived. Only in that case do we auto-scroll — this
+  // is what stops the view from yanking down while you're reading history.
+  const nearBottomRef = useRef(true);
 
   useEffect(() => { partnerIdRef.current = partnerId; }, [partnerId]);
   useEffect(() => { myIdRef.current = myId; }, [myId]);
@@ -117,11 +122,10 @@ const ChatPage = () => {
       wsRef.current = ws;
       ws.onopen = () => {
         setWsReady(true);
-        // Re-fetch history on (re)connect so missed messages appear immediately
         const pid = partnerIdRef.current;
         if (pid) {
           axios.get(`${BASE_URL}/chat/history/${pid}`, { headers: H() })
-            .then(r => setMessages(r.data))
+            .then(r => { if (partnerIdRef.current === pid) setMessages(r.data); })
             .catch(() => {});
         }
         fetchConversations();
@@ -131,8 +135,11 @@ const ChatPage = () => {
         const pid  = partnerIdRef.current;
         const me   = myIdRef.current;
         if (pid && (String(msg.sender_id) === String(pid) || String(msg.receiver_id) === String(pid))) {
+          // Чат открыт, значит сообщение уже прочитано
+          if (String(msg.sender_id) === String(pid)) {
+            axios.post(`${BASE_URL}/chat/read/${pid}`, {}, { headers: H() }).then(fetchConversations).catch(() => {});
+          }
           setMessages(prev => {
-            // If this is the echo of our own optimistic message, swap it with the real one
             if (String(msg.sender_id) === String(me)) {
               const idx = prev.findIndex(m => m.optimistic && m.content === msg.content);
               if (idx !== -1) {
@@ -141,7 +148,6 @@ const ChatPage = () => {
                 return next;
               }
             }
-            // Avoid real duplicates
             return prev.find(m => m.id === msg.id) ? prev : [...prev, msg];
           });
         }
@@ -168,11 +174,16 @@ const ChatPage = () => {
 
   useEffect(() => {
     if (!partnerId) { setMessages([]); setPartnerInfo(null); return; }
+    nearBottomRef.current = true; // opening a conversation always starts at the bottom
+    // Ответ для прошлого собеседника мог прийти позже, его нельзя показывать здесь
+    let stale = false;
+    setMessages([]);
     axios.get(`${BASE_URL}/chat/history/${partnerId}`, { headers: H() })
-      .then(r => setMessages(r.data))
-      .catch(() => setMessages([]));
+      .then(r => { if (!stale) { setMessages(r.data); fetchConversations(); } })
+      .catch(() => {});
     setPartnerInfo(null);
-  }, [partnerId]);
+    return () => { stale = true; };
+  }, [partnerId, fetchConversations]);
 
   useEffect(() => {
     if (!partnerId || !conversations.length) return;
@@ -187,8 +198,29 @@ const ChatPage = () => {
       .catch(() => {});
   }, [partnerId, partnerInfo]);
 
+  // Remember how close to the bottom the user is scrolled, continuously.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "auto" });
+    const box = scrollBoxRef.current;
+    if (!box) return;
+    const handleScroll = () => {
+      nearBottomRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    };
+    box.addEventListener("scroll", handleScroll);
+    return () => box.removeEventListener("scroll", handleScroll);
+  }, [partnerId]);
+
+  // Only auto-scroll to the newest message if the user was already near the
+  // bottom — otherwise leave the scroll position alone so reading older
+  // messages doesn't keep getting interrupted. We set scrollTop directly on
+  // the messages box itself rather than using scrollIntoView(), because
+  // scrollIntoView scrolls *every* scrollable ancestor into view — including
+  // the whole page — which is exactly what was yanking you to the bottom of
+  // the entire site on send.
+  useEffect(() => {
+    const box = scrollBoxRef.current;
+    if (nearBottomRef.current && box) {
+      box.scrollTop = box.scrollHeight;
+    }
   }, [messages]);
 
   const sendMessage = () => {
@@ -197,7 +229,7 @@ const ChatPage = () => {
     if (ws.readyState === WebSocket.OPEN) {
       const content = input.trim();
       setInput("");
-      // Optimistic: show the message immediately without waiting for WS echo
+      nearBottomRef.current = true; // you always want to see what you just sent
       setMessages(prev => [...prev, {
         id: `opt-${Date.now()}`,
         sender_id: myId,
@@ -222,7 +254,6 @@ const ChatPage = () => {
     setShowSidebar(false);
   };
 
-  // Sidebar content
   const SidebarContent = () => (
     <>
       <div style={{
@@ -232,7 +263,6 @@ const ChatPage = () => {
         <p style={{ color: "var(--text-color)", fontWeight: "800", fontSize: "13px", margin: 0 }}>
           Conversations
         </p>
-        {/* Close btn on mobile */}
         <button
           onClick={() => setShowSidebar(false)}
           style={{
@@ -285,9 +315,7 @@ const ChatPage = () => {
       <style>{STYLES}</style>
       <div style={{ maxWidth: "960px", margin: "0 auto", padding: "24px 16px 60px" }}>
 
-        {/* Header */}
         <div style={{ marginBottom: "20px", animation: "fadeUp 0.3s ease", display: "flex", alignItems: "center", gap: "12px" }}>
-          {/* Mobile: back to conversations */}
           {partnerId && (
             <button
               onClick={() => setShowSidebar(true)}
@@ -310,12 +338,10 @@ const ChatPage = () => {
 
         <div className="chat-layout">
 
-          {/* Sidebar — desktop always visible, mobile overlay */}
           <div className={`chat-sidebar${showSidebar ? " active" : ""}`}>
             <SidebarContent />
           </div>
 
-          {/* Chat window */}
           <div className="chat-window">
             {!partnerId ? (
               <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-color)", opacity: 0.3, flexDirection: "column", gap: "12px" }}>
@@ -324,9 +350,7 @@ const ChatPage = () => {
               </div>
             ) : (
               <>
-                {/* Chat header */}
                 <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--block-border)", display: "flex", alignItems: "center", gap: "12px" }}>
-                  {/* Mobile back button */}
                   <button
                     className="back-btn"
                     onClick={() => setShowSidebar(true)}
@@ -348,7 +372,7 @@ const ChatPage = () => {
                 </div>
 
                 {/* Messages */}
-                <div style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div ref={scrollBoxRef} style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
                   {messages.length === 0 && (
                     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-color)", opacity: 0.25, fontSize: "13px" }}>
                       No messages yet. Say hi! 👋

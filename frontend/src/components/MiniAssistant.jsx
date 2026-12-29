@@ -1,75 +1,46 @@
-import { useState } from "react";
-import OrbitalMenu from "./OrbitalMenu";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { PiXBold } from "react-icons/pi";
+import { useAuth } from "../context/AuthContext";
+import PlanetMark from "./ui/PlanetMark";
+import Planetarium from "./planetarium/Planetarium";
 
-const STYLES = `
-@keyframes pulseRing {
-  0%   { transform: scale(1);    opacity: 0.55; }
-  100% { transform: scale(1.65); opacity: 0;    }
-}
-`;
+const PlanetariumDialog = ({ user, onClose }) => {
+  const ref = useRef(null);
+  const navigate = useNavigate();
 
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  const pick = useCallback((to) => { onClose(); navigate(to); }, [navigate, onClose]);
+
+  return createPortal(
+    <dialog ref={ref} className="pl-dialog" aria-label="Planetarium menu" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <Planetarium user={user} onPick={pick} />
+      <button type="button" className="pl-toggle" aria-label="Close" onClick={onClose}><PiXBold /></button>
+    </dialog>,
+    document.body,
+  );
+};
+
+/** Круглая кнопка в углу, открывает планетарий. Без входа все планеты вели бы обратно на логин, поэтому её нет. */
 const MiniAssistant = () => {
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const close = useCallback(() => setOpen(false), []);
 
+  if (!user || pathname === "/login") return null;
   return (
     <>
-      <style>{STYLES}</style>
-
-      {/* ── Floating button ── */}
-      <div style={{
-        position: "fixed", bottom: "24px", right: "24px", zIndex: 2000,
-      }}>
-        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {/* Pulse ring when closed */}
-          {!open && (
-            <div style={{
-              position: "absolute", inset: 0, borderRadius: "50%",
-              background: "rgba(124,58,237,0.45)",
-              animation: "pulseRing 2s ease-out infinite",
-              pointerEvents: "none",
-            }} />
-          )}
-
-          <button
-            onClick={() => setOpen(v => !v)}
-            title="Menu"
-            style={{
-              width: "56px", height: "56px", borderRadius: "50%",
-              background: open
-                ? "linear-gradient(135deg,#ef4444,#dc2626)"
-                : "linear-gradient(135deg,#3b4fd8,#6c3fc7)",
-              border: "none", cursor: "pointer",
-              boxShadow: "0 6px 24px rgba(80,60,200,0.5)",
-              transition: "transform 0.2s, background 0.3s",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              padding: 0,
-            }}
-            onMouseEnter={e => e.currentTarget.style.transform = "scale(1.1)"}
-            onMouseLeave={e => e.currentTarget.style.transform = "scale(1)"}
-          >
-            {open ? (
-              <span style={{ color: "white", fontSize: "20px", lineHeight: 1 }}>✕</span>
-            ) : (
-              /* Donut icon — matches the screenshot */
-              <div style={{
-                width: "38px", height: "38px", borderRadius: "50%",
-                background: "linear-gradient(135deg,#4a5de8,#7c55d4)",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                boxShadow: "inset 0 2px 6px rgba(0,0,0,0.25)",
-              }}>
-                <div style={{
-                  width: "22px", height: "22px", borderRadius: "50%",
-                  background: "radial-gradient(circle at 40% 35%, #c0c8e8, #8a95c0)",
-                  boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
-                }} />
-              </div>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* ── Orbital menu overlay ── */}
-      {open && <OrbitalMenu onClose={() => setOpen(false)} />}
+      <button type="button" className="pl-toggle" aria-label="Open the planetarium menu" onClick={() => setOpen(true)}>
+        <PlanetMark size={34} />
+      </button>
+      {open && <PlanetariumDialog user={user} onClose={close} />}
     </>
   );
 };

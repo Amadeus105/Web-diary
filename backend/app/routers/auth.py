@@ -47,6 +47,11 @@ def link_telegram(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
+    # Один Telegram привязан к одному аккаунту: при входе в другой переносим привязку
+    db.query(models.User).filter(
+        models.User.telegram_id == data.telegram_id,
+        models.User.id != current_user.id
+    ).update({"telegram_id": None}, synchronize_session=False)
     current_user.telegram_id = data.telegram_id
     db.commit()
     return {"message": "Telegram linked"}

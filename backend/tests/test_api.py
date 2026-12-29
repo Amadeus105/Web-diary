@@ -1,21 +1,18 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
-from app.database import Base
-from app import models
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from app.database import Base, engine
+from app.limiter import limiter
 import uuid
 
-TEST_DATABASE_URL = "postgresql://postgres:0000@localhost:5432/diary_test"
-test_engine = create_engine(TEST_DATABASE_URL)
-TestingSessionLocal = sessionmaker(bind=test_engine)
+
 @pytest.fixture(autouse=True)
 def setup_db():
-    Base.metadata.drop_all(bind=test_engine)
-    Base.metadata.create_all(bind=test_engine)
+    limiter.enabled = False  # иначе тесты упираются в «5 логинов в минуту»
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
     yield
-    Base.metadata.drop_all(bind=test_engine)
+    Base.metadata.drop_all(bind=engine)
 
 client = TestClient(app)
 

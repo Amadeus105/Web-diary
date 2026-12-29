@@ -6,9 +6,17 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from .database import SessionLocal
 from . import models
+import logging
 import os
+import secrets
 
-SECRET_KEY = os.getenv("SECRET_KEY", "fallback-only-for-dev")
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    # С известным всем ключом по умолчанию любой мог бы подделать токен
+    SECRET_KEY = secrets.token_urlsafe(48)
+    logging.getLogger(__name__).warning(
+        "SECRET_KEY не задан: создан временный, после перезапуска всем придётся войти заново"
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 1 day
 
@@ -68,5 +76,5 @@ def verify_token(token: str, db: Session):
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username = payload.get("sub")
         return db.query(models.User).filter(models.User.username == username).first()
-    except:
+    except JWTError:
         return None

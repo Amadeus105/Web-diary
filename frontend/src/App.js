@@ -21,6 +21,7 @@ import FriendsPage     from "./pages/FriendsPage";
 import ChatPage        from "./pages/ChatPage";
 import UserProfilePage from "./pages/UserProfilePage";
 import MiniAssistant   from "./components/MiniAssistant";
+import DiaryBook from "./pages/DiaryBook";
 
 const ProtectedRoute = ({ children }) => {
   const { token } = useAuth();
@@ -63,6 +64,7 @@ const AnimatedRoutes = () => {
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/chat/:partnerId" element={<ChatPage />} />
           <Route path="/u/:username" element={<UserProfilePage />} />
+          <Route path="/diary" element={<ProtectedRoute><DiaryBook /></ProtectedRoute>} />
         </Routes>
       </motion.div>
     </AnimatePresence>

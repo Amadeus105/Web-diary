@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from .. import crud, schemas, models
 from ..auth_utils import get_db, get_current_user
@@ -32,9 +33,7 @@ def set_song_of_day(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    profile = crud.get_profile(db, user_id=current_user.id)
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+    profile = crud.get_or_create_profile(db, user_id=current_user.id)
     profile.song_of_day = json.dumps(payload)
     db.commit()
     return {"message": "ok"}
@@ -47,10 +46,24 @@ def set_hidden_categories(
     current_user: models.User = Depends(get_current_user)
 ):
     """payload: { "categories": ["movie", "anime"] }"""
-    profile = crud.get_profile(db, user_id=current_user.id)
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+    profile = crud.get_or_create_profile(db, user_id=current_user.id)
     categories = payload.get("categories", [])
     profile.hidden_categories = json.dumps(categories)
     db.commit()
     return {"hidden_categories": categories}
+
+
+class PrivacyUpdate(BaseModel):
+    is_private: bool
+
+
+@router.patch("/privacy")
+def set_privacy(
+    payload: PrivacyUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Приватный профиль видят только друзья."""
+    current_user.is_private = payload.is_private
+    db.commit()
+    return {"is_private": payload.is_private}

@@ -6,7 +6,7 @@ import { ProfileHeaderSkeleton, CardGridSkeleton, ActivitySkeleton } from "../co
 import {
   getUserActivity, getActivityComments,
   addActivityComment, deleteActivityComment,
-  setHiddenCategories
+  setHiddenCategories, setProfilePrivacy
 } from "../services/api";
 
 const BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
@@ -90,7 +90,7 @@ const ActivityCard = ({ a, myId }) => {
   };
 
   const handleDelete = async (commentId) => {
-    await deleteActivityComment(commentId);
+    try { await deleteActivityComment(commentId); } catch { return; }
     setComments(prev => prev.filter(c => c.id !== commentId));
   };
 
@@ -255,7 +255,7 @@ const UserActivityFeed = ({ userId, myId }) => {
 };
 
 /* ── Privacy settings panel (owner only) ── */
-const PrivacyPanel = ({ hiddenCats, onSave }) => {
+const PrivacyPanel = ({ hiddenCats, isPrivate, onSave, onTogglePrivate }) => {
   const [localHidden, setLocalHidden] = useState(hiddenCats);
   const [saved, setSaved]             = useState(false);
 
@@ -263,7 +263,7 @@ const PrivacyPanel = ({ hiddenCats, onSave }) => {
     setLocalHidden(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
 
   const handleSave = async () => {
-    await onSave(localHidden);
+    try { await onSave(localHidden); } catch { return; }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -274,6 +274,12 @@ const PrivacyPanel = ({ hiddenCats, onSave }) => {
       borderRadius:"16px", border:"1px solid var(--block-border)",
       padding:"16px", marginBottom:"16px",
     }}>
+      <label style={{ display:"flex", alignItems:"center", gap:"10px", cursor:"pointer",
+        color:"var(--text-color)", fontWeight:"700", fontSize:"13px", marginBottom:"14px" }}>
+        <input type="checkbox" checked={isPrivate} onChange={e => onTogglePrivate(e.target.checked)}
+          style={{ width:"16px", height:"16px", accentColor:"#7c3aed" }} />
+        Private profile: only friends see my items and activity
+      </label>
       <p style={{ color:"var(--text-color)", fontWeight:"700", fontSize:"13px", margin:"0 0 10px" }}>
         🔒 Hide categories from public profile
       </p>
@@ -434,6 +440,13 @@ const UserProfilePage = () => {
     setHiddenCats(cats);
   };
 
+  const handleTogglePrivate = async (value) => {
+    try {
+      const { is_private } = await setProfilePrivacy(value);
+      setData(prev => ({ ...prev, is_private }));
+    } catch {} // сообщение покажет общий обработчик ошибок
+  };
+
   return (
     <>
       <style>{STYLES}</style>
@@ -514,7 +527,7 @@ const UserProfilePage = () => {
                   const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(s.title + " " + s.artist)}&media=music&entity=song&limit=1`);
                   const json = await res.json();
                   const url = json.results?.[0]?.previewUrl;
-                  if (url) { audioRef.current.src = url; audioRef.current.play(); setPlaying(true); }
+                  if (url) { audioRef.current.src = url; await audioRef.current.play(); setPlaying(true); }
                 } catch {}
                 setLoadingPreview(false);
               };
@@ -585,7 +598,8 @@ const UserProfilePage = () => {
 
         {/* Privacy panel — owner only */}
         {isOwn && showPrivacy && (
-          <PrivacyPanel hiddenCats={hiddenCats} onSave={handleSavePrivacy} />
+          <PrivacyPanel hiddenCats={hiddenCats} isPrivate={data.is_private}
+            onSave={handleSavePrivacy} onTogglePrivate={handleTogglePrivate} />
         )}
 
         {/* Private lock */}

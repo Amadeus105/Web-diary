@@ -3,6 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
+  <script>
+    // Тема ставится до первой отрисовки, иначе тёмная тема мелькает светлым фоном
+    try { document.documentElement.setAttribute("data-theme", localStorage.getItem("theme") || "light"); } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&family=Unbounded:wght@400..700&family=Caveat:wght@400..700&family=Bad+Script&family=Marck+Script&family=Neucha&family=Pangolin&family=Shantell+Sans:wght@400;700&family=Kalam&family=Patrick+Hand&family=Shadows+Into+Light&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Web-diary</title>
 </head>

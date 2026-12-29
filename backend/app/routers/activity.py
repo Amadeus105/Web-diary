@@ -2,8 +2,21 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from .. import models
 from ..auth_utils import get_db, get_current_user
+from ..visibility import can_view_profile, visible_activities
 
 router = APIRouter(prefix="/activity", tags=["activity"])
+
+
+def _get_visible_activity(db: Session, activity_id: int, viewer: models.User) -> models.ActivityFeed:
+    """Запись ленты, если она существует и доступна пользователю, иначе 404."""
+    activity = db.get(models.ActivityFeed, activity_id)
+    if (
+        not activity
+        or not can_view_profile(db, viewer, activity.owner)
+        or not visible_activities(db, [activity], viewer.id)
+    ):
+        raise HTTPException(status_code=404, detail="Activity not found")
+    return activity
 
 
 def _serialize_activity(a: models.ActivityFeed, comment_count: int = 0) -> dict:
@@ -30,6 +43,12 @@ def get_user_activity(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
+    owner = db.get(models.User, user_id)
+    if not owner:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not can_view_profile(db, current_user, owner):
+        return []
+
     activities = (
         db.query(models.ActivityFeed)
         .filter(models.ActivityFeed.user_id == user_id)
@@ -39,7 +58,7 @@ def get_user_activity(
     )
     return [
         _serialize_activity(a, len(a.comments))
-        for a in activities
+        for a in visible_activities(db, activities, current_user.id)
     ]
 
 
@@ -50,6 +69,7 @@ def get_comments(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
+    _get_visible_activity(db, activity_id, current_user)
     comments = (
         db.query(models.ActivityComment)
         .filter(models.ActivityComment.activity_id == activity_id)
@@ -78,11 +98,7 @@ def add_comment(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    activity = db.query(models.ActivityFeed).filter(
-        models.ActivityFeed.id == activity_id
-    ).first()
-    if not activity:
-        raise HTTPException(status_code=404, detail="Activity not found")
+    _get_visible_activity(db, activity_id, current_user)
 
     content = payload.get("content", "").strip()
     if not content:

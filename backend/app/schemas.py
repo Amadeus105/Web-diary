@@ -1,5 +1,5 @@
-from pydantic import BaseModel, ConfigDict, field_validator
-from typing import Optional, List
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Literal, Optional, List
 from datetime import date, datetime
 
 
@@ -14,13 +14,13 @@ class ItemBase(BaseModel):
     status: Optional[str] = "completed"
 
 class ItemCreate(ItemBase):
-    pass
+    rating: Optional[int] = Field(None, ge=0, le=10)
 
 class ItemUpdate(BaseModel):
     name: Optional[str] = None
     type: Optional[str] = None
     finished_date: Optional[date] = None
-    rating: Optional[int] = None
+    rating: Optional[int] = Field(None, ge=0, le=10)
     notes: Optional[str] = None
     cover_url: Optional[str] = None
     status: Optional[str] = None
@@ -163,4 +163,50 @@ class PublicProfile(BaseModel):
     handle: Optional[str] = None
     is_private: bool = False
     items: Optional[List[Item]] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ── Diary ────────────────────────────────────────────────────
+Paper = Literal["lined", "grid", "dots", "blank"]
+MAX_CONTENT = 200_000
+MAX_DRAWING = 6_000_000  # ~4.5 МБ картинки в base64
+
+
+def _check_drawing(value: Optional[str]) -> Optional[str]:
+    if value and not value.startswith(("data:image/png;base64,", "data:image/webp;base64,")):
+        raise ValueError("Drawing must be a PNG or WebP data URL")
+    return value
+
+
+class DiaryPageUpdate(BaseModel):
+    content: Optional[str] = Field(None, max_length=MAX_CONTENT)
+    font: Optional[str] = Field(None, max_length=60)
+    text_color: Optional[str] = Field(None, max_length=20)
+    drawing_data: Optional[str] = Field(None, max_length=MAX_DRAWING)
+    title: Optional[str] = Field(None, max_length=120)
+    mood: Optional[str] = Field(None, max_length=20)
+    paper: Optional[Paper] = None
+    entry_date: Optional[date] = None
+
+    _drawing = field_validator("drawing_data")(_check_drawing)
+
+
+class DiaryPageCreate(DiaryPageUpdate):
+    after_id: Optional[int] = None  # вставить сразу после этого листа
+
+
+class DiaryPage(BaseModel):
+    id: int
+    user_id: int
+    page_number: int
+    content: Optional[str] = None
+    font: str
+    text_color: str
+    drawing_data: Optional[str] = None
+    title: Optional[str] = None
+    mood: Optional[str] = None
+    paper: str
+    entry_date: Optional[date] = None
+    created_at: datetime
+    updated_at: datetime
     model_config = ConfigDict(from_attributes=True)

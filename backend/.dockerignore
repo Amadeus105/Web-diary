@@ -2,3 +2,7 @@ tests/
 conftest.py
 pytest.ini
 .pytest_cache
+.env
+venv/
+__pycache__/
+requirements-dev.txt

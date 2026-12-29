@@ -59,11 +59,12 @@ const MusicPage = () => {
   const [showAddForm, setShowAddForm] = useState(false);
 
   const fetchTop100 = useCallback(async () => {
-    setTop100(await getSongs("top100"));
+    // Сообщение об ошибке показывает общий обработчик в api.js
+    try { setTop100(await getSongs("top100")); } catch {}
   }, []);
 
   const fetchYearly = useCallback(async () => {
-    setYearlySongs(await getSongs("yearly", selectedYear));
+    try { setYearlySongs(await getSongs("yearly", selectedYear)); } catch {}
   }, [selectedYear]);
 
   useEffect(() => { fetchTop100(); }, [fetchTop100]);
@@ -73,7 +74,7 @@ const MusicPage = () => {
     if (!searchQuery.trim()) { setSearchResults([]); setShowResults(false); return; }
     const t = setTimeout(async () => {
       setSearching(true);
-      setSearchResults(await searchITunes(searchQuery));
+      try { setSearchResults(await searchITunes(searchQuery)); } catch { setSearchResults([]); }
       setShowResults(true);
       setSearching(false);
     }, 400);
@@ -88,7 +89,7 @@ const MusicPage = () => {
       setPlayingId(null);
     } else {
       audioRef.current.src = track.previewUrl;
-      audioRef.current.play();
+      audioRef.current.play().catch(() => setPlayingId(null));
       setPlayingId(`itunes-${track.trackId}`);
     }
   };
@@ -110,22 +111,24 @@ const MusicPage = () => {
       setPreviewCache(prev => ({ ...prev, [song.id]: url }));
     }
     audioRef.current.src = url;
-    audioRef.current.play();
+    audioRef.current.play().catch(() => setPlayingId(null));
     setPlayingId(key);
   };
 
   const handleAddFromITunes = async () => {
     if (!addTarget) return;
     const cover = addTarget.artworkUrl100?.replace("100x100bb", "300x300bb");
-    await createSong({
-      title:     addTarget.trackName,
-      artist:    addTarget.artistName,
-      cover_url: cover || null,
-      link:      addTarget.trackViewUrl || null,
-      rank:      rank ? Number(rank) : null,
-      year:      activeTab === "yearly" ? selectedYear : null,
-      list_type: activeTab,
-    });
+    try {
+      await createSong({
+        title:     addTarget.trackName,
+        artist:    addTarget.artistName,
+        cover_url: cover || null,
+        link:      addTarget.trackViewUrl || null,
+        rank:      rank ? Number(rank) : null,
+        year:      activeTab === "yearly" ? selectedYear : null,
+        list_type: activeTab,
+      });
+    } catch { return; } // форма остаётся открытой, можно попробовать ещё раз
     setAddTarget(null); setRank(""); setShowAddForm(false);
     setSearchQuery(""); setShowResults(false);
     if (audioRef.current) { audioRef.current.pause(); setPlayingId(null); }
@@ -136,7 +139,7 @@ const MusicPage = () => {
     if (playingId === `saved-${id}`) {
       audioRef.current.pause(); setPlayingId(null);
     }
-    await deleteSong(id);
+    try { await deleteSong(id); } catch {}
     if (activeTab === "top100") fetchTop100(); else fetchYearly();
   };
 
@@ -402,7 +405,7 @@ const MusicPage = () => {
                   <button onClick={async () => {
                     const data = { title: song.title, artist: song.artist, cover_url: song.cover_url || null };
                     localStorage.setItem("songOfDay", JSON.stringify({ ...data, date: new Date().toDateString() }));
-                    await setSongOfDay(data);
+                    try { await setSongOfDay(data); } catch { return; }
                     alert("📌 Song of the Day set!");
                   }} style={{
                     width: "32px", height: "32px", borderRadius: "50%", border: "none",

@@ -1,0 +1,80 @@
+/* ══ Знак-планета ══ */
+.planet-mark { position: relative; display: inline-block; width: var(--s); height: var(--s); flex-shrink: 0; }
+.planet-mark i { position: absolute; display: block; }
+.planet-mark-ball {
+  inset: 16%; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #d9c2ff 0, #8a5bdc 42%, #3a2063 100%);
+}
+.planet-mark-ring {
+  left: -6%; right: -6%; top: 36%; height: 28%; border-radius: 50%; rotate: -22deg;
+  border: calc(var(--s) * .075) solid var(--foil);
+  /* задняя часть кольца уходит за шар */
+  mask: linear-gradient(#000, #000) 0 100% / 100% 52% no-repeat,
+        linear-gradient(90deg, #000 20%, transparent 20% 80%, #000 80%);
+}
+
+/* ══ Кнопки ══ */
+.ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text-color);
+  font: 600 14px/1 var(--font); text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background-color .16s, border-color .16s, transform .16s;
+}
+.ui-btn:hover { background: var(--surface-2); color: var(--text-color); }
+.ui-btn:active { transform: translateY(1px); }
+.ui-btn:disabled { opacity: .5; cursor: default; transform: none; }
+.ui-btn.is-primary { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.ui-btn.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #000); color: var(--on-accent); }
+.ui-btn.is-danger { color: var(--danger); }
+.ui-btn.is-danger.is-armed { background: var(--danger); color: var(--surface); border-color: transparent; }
+.ui-btn svg { font-size: 17px; flex-shrink: 0; }
+
+/* ══ Поля ══ */
+.ui-field { display: block; }
+.ui-field > span, .ui-legend { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ui-input {
+  width: 100%; min-height: 42px; padding: 9px 13px; border-radius: 11px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text-color); font: 400 15px/1.45 var(--font); color-scheme: light;
+}
+:root[data-theme^="dark"] .ui-input { color-scheme: dark; }
+.ui-input::placeholder { color: var(--muted); opacity: .8; }
+textarea.ui-input { min-height: 88px; resize: vertical; }
+.ui-input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.ui-error { margin: 0; font-size: 14px; color: var(--danger); }
+
+.ui-choice { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0; }
+.ui-chip {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px; border-radius: 10px;
+  border: 1px solid var(--line); background: transparent; color: var(--text-color);
+  font: 600 13.5px/1 var(--font); cursor: pointer; transition: background-color .16s, color .16s;
+}
+.ui-chip:hover { background: var(--surface-2); }
+.ui-chip[aria-pressed="true"], .ui-chip[aria-selected="true"] { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.ui-chip em { font-style: normal; font-weight: 500; opacity: .75; }
+.ui-chip svg { font-size: 16px; }
+
+.ui-btn:focus-visible, .ui-chip:focus-visible, .ui-modal-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ══ Окно ══ */
+html:has(dialog[open]) { overflow: hidden; }
+.ui-modal {
+  width: min(560px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 0;
+  border-radius: 22px; background: var(--surface); color: var(--text-color); font-family: var(--font);
+  box-shadow: 0 30px 80px rgba(20, 8, 30, .45); overflow: auto;
+}
+.ui-modal[open] { animation: ui-modal-in .26s cubic-bezier(.2, .9, .3, 1); }
+.ui-modal::backdrop { background: rgba(24, 12, 34, .55); backdrop-filter: blur(5px); animation: ui-fade .2s; }
+.ui-modal-body { position: relative; padding: 26px; }
+.ui-modal-close {
+  position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border: 0; border-radius: 10px;
+  display: grid; place-items: center; background: transparent; color: var(--muted); cursor: pointer; z-index: 1;
+}
+.ui-modal-close:hover { background: var(--surface-2); color: var(--text-color); }
+.ui-modal h2 { margin: 0 40px 20px 0; font: 600 20px/1.3 var(--font-display); }
+@keyframes ui-modal-in { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+@keyframes ui-fade { from { opacity: 0; } }
+
+@media (max-width: 480px) { .ui-modal-body { padding: 20px 18px; } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal[open], .ui-modal::backdrop { animation: none; }
+}

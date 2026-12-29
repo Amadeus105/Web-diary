@@ -1,0 +1,85 @@
+.pl { position: absolute; inset: 0; overflow: hidden; color: #f4eefc; font-family: var(--font); user-select: none; }
+.pl-sky i { position: absolute; border-radius: 50%; background: #fff6e6; }
+.pl-sky .is-blink { animation: pl-blink 5s ease-in-out infinite; }
+@keyframes pl-blink { 50% { opacity: .1; } }
+
+.pl-center { position: absolute; left: 50%; top: 48%; width: 0; height: 0; }
+.pl-orbits { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.pl-orbits ellipse { fill: none; stroke: rgba(226, 198, 140, .3); stroke-width: 1; transition: stroke .3s; }
+.pl-orbits ellipse.is-on { stroke: rgba(226, 198, 140, .85); }
+
+.pl button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+
+.pl-sun {
+  position: absolute; z-index: 15; width: 92px; height: 92px; left: -46px; top: -46px; border-radius: 50%;
+  display: grid; place-items: center; scale: var(--k, 1);
+  background: radial-gradient(circle at 42% 38%, #fff3cf 0, #f7cd74 38%, #e08a3c 78%, #c8642c 100%) !important;
+  box-shadow: 0 0 50px 8px rgba(240, 160, 70, .5), 0 0 150px 50px rgba(214, 100, 80, .26);
+  transition: box-shadow .3s;
+}
+.pl-sun span { font: 600 15px/1 var(--font-display); color: #4b200b; }
+button.pl-sun:hover, button.pl-sun:focus-visible { box-shadow: 0 0 60px 16px rgba(250, 180, 90, .7), 0 0 170px 70px rgba(214, 100, 80, .36); outline: none; }
+
+/* Кнопка шире самой планеты, чтобы по ней было легко попасть */
+.pl-planet {
+  position: absolute; left: -48px; top: calc(var(--d) / -2 - 10px); width: 96px; padding: 10px 0 !important;
+  display: flex; flex-direction: column; align-items: center; will-change: transform; transform-origin: 50% calc(10px + var(--d) / 2);
+}
+.pl-ball { position: relative; width: var(--d); height: var(--d); display: block; transition: scale .3s cubic-bezier(.2, .9, .3, 1.4), filter .3s; }
+.pl-ball i {
+  position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at calc(50% + var(--lx, 0) * 34%) calc(50% + var(--ly, 0) * 34%),
+      rgba(255, 250, 235, .55) 0, transparent 34%, rgba(8, 3, 18, .5) 66%, rgba(8, 3, 18, .9) 100%), var(--surface-tex), var(--c);
+  background-blend-mode: normal;
+}
+.is-rock  { --surface-tex: radial-gradient(circle at 30% 60%, rgba(0,0,0,.25) 0 9%, transparent 10%), radial-gradient(circle at 62% 32%, rgba(0,0,0,.2) 0 13%, transparent 14%), radial-gradient(circle at 70% 72%, rgba(0,0,0,.22) 0 7%, transparent 8%); }
+.is-bands { --surface-tex: repeating-linear-gradient(172deg, rgba(255,255,255,.22) 0 9%, transparent 9% 17%, rgba(0,0,0,.18) 17% 24%, transparent 24% 33%); }
+.is-ice   { --surface-tex: radial-gradient(ellipse at 50% 4%, rgba(255,255,255,.85) 0 22%, transparent 26%), radial-gradient(ellipse at 50% 100%, rgba(255,255,255,.7) 0 14%, transparent 18%); }
+.is-earth { --surface-tex: radial-gradient(ellipse 22% 15% at 30% 30%, #cfd59a 90%, transparent), radial-gradient(ellipse 12% 20% at 40% 46%, #a9c48a 90%, transparent), radial-gradient(ellipse 17% 11% at 72% 40%, #cfd59a 90%, transparent), radial-gradient(ellipse 11% 19% at 66% 64%, #a9c48a 90%, transparent), radial-gradient(ellipse 14% 8% at 34% 78%, #dfe6cf 90%, transparent), linear-gradient(#3a86b4, #2a5f93); }
+.is-ring  { --surface-tex: linear-gradient(170deg, rgba(255,255,255,.2) 20%, transparent 20% 38%, rgba(0,0,0,.14) 38% 52%, transparent 52%); }
+
+/* Кольцо: задняя половина под шаром, передняя поверх */
+.is-ring .pl-ball::before, .is-ring .pl-ball::after {
+  content: ""; position: absolute; left: -46%; right: -46%; top: 31%; height: 38%; border-radius: 50%; rotate: -16deg;
+  border: 5px solid #ecd6a4; outline: 1px solid rgba(236, 214, 164, .4); outline-offset: 2px; opacity: .85;
+}
+.is-ring .pl-ball::before { z-index: -1; }
+.is-ring .pl-ball::after { clip-path: inset(50% -10px -10px -10px); }
+
+.pl-name { margin-top: 9px; font-size: 14px; font-weight: 600; line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 6px #0d0818, 0 0 2px #0d0818; transition: color .2s; }
+.is-ring .pl-name { margin-top: 13px; }
+.pl-planet.is-on { z-index: 40 !important; }
+.pl-planet.is-on .pl-ball { scale: 1.28; filter: drop-shadow(0 0 16px var(--c)); }
+.pl-planet.is-on .pl-name { color: var(--foil, #e2c68c); }
+.pl-planet:focus-visible { outline: none; }
+.pl-planet:focus-visible .pl-name { text-decoration: underline; text-underline-offset: 4px; }
+
+.pl-caption { position: absolute; left: 0; right: 0; bottom: 34px; margin: 0; padding: 0 90px; text-align: center; font-size: 17px; color: #d9cdea; }
+
+/* ══ Окно-меню и кнопка ══ */
+.pl-dialog {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
+  background: radial-gradient(90% 80% at 50% 46%, #2b1840 0, #170d26 52%, #0d0818 100%);
+}
+.pl-dialog[open] { animation: pl-open .5s cubic-bezier(.2, .8, .2, 1); }
+@keyframes pl-open { from { clip-path: circle(28px at calc(100% - 52px) calc(100% - 52px)); } to { clip-path: circle(150% at calc(100% - 52px) calc(100% - 52px)); } }
+.pl-dialog::backdrop { background: transparent; }
+.pl-toggle {
+  position: fixed; right: 24px; bottom: 24px; z-index: 1000; width: 56px; height: 56px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer; background: #1d1130; color: #f4eefc; font-size: 19px;
+  box-shadow: 0 8px 22px rgba(24, 10, 40, .4); transition: transform .25s, background-color .2s;
+}
+.pl-toggle:hover { transform: scale(1.07); background: #2b1b45; }
+.pl-toggle:hover .planet-mark { animation: pl-tip .7s ease-in-out; }
+@keyframes pl-tip { 40% { rotate: 24deg; } 75% { rotate: -10deg; } }
+.pl-toggle:focus-visible { outline: 3px solid var(--foil, #e2c68c); outline-offset: 3px; }
+
+@media (max-width: 600px) {
+  .pl-name { font-size: 15px; }
+  .pl-caption { font-size: 15.5px; bottom: 40px; }
+  /* на телефоне кнопка стоит в шапке рядом с аватаром, чтобы не закрывать поля и кнопки страницы */
+  .pl-toggle { top: 10px; right: 74px; bottom: auto; width: 46px; height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-dialog[open], .pl-sky .is-blink, .pl-toggle:hover .planet-mark { animation: none; }
+}

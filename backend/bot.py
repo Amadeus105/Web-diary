@@ -9,7 +9,7 @@ from telegram.ext import (
 from dotenv import load_dotenv
 load_dotenv()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-print(f"Token loaded: {TOKEN[:10] if TOKEN else 'NONE'}")
+print("Token loaded" if TOKEN else "TELEGRAM_BOT_TOKEN is not set")
 API_URL = os.getenv("API_URL", "http://localhost:8000")
 
 # Conversation states
@@ -57,7 +57,7 @@ async def get_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
             headers={"Authorization": f"Bearer {token}"}
         )
 
-    keyboard = [["📋 My List", "➕ Add Item"], ["🤖 AI Recommendations"]]
+    keyboard = [["📋 My List", "➕ Add Item"], ["🗑 Delete Item", "🤖 AI Recommendations"]]
     reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
     await update.message.reply_text(
         f"✅ Logged in as *{username}*!\n\nWhat would you like to do?",

@@ -165,3 +165,22 @@ class PlotCache(Base):
     language   = Column(String, nullable=False)
     summary    = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+class DiaryPage(Base):
+    __tablename__ = "diary_pages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    page_number = Column(Integer, nullable=False, default=1)
+    content = Column(Text, nullable=True)
+    font = Column(String, nullable=False, default="Caveat")
+    drawing_data = Column(Text, nullable=True)  # data URL картинки с канваса
+    title = Column(String(120), nullable=True)
+    mood = Column(String(20), nullable=True)
+    paper = Column(String(20), nullable=False, default="lined", server_default="lined")
+    entry_date = Column(Date, nullable=True)  # день, к которому относится запись
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    text_color = Column(String, nullable=False, default="#2a2a3a", server_default="#2a2a3a")
+
+    owner = relationship("User")

@@ -1,435 +1,125 @@
-import { useState } from "react";
-import { searchBooks, searchGames, searchMovies, searchCartoons, searchAnime, createItem } from "../services/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { PiMagnifyingGlassBold } from "react-icons/pi";
+import Cover from "../components/library/Cover";
+import ItemForm from "../components/library/ItemForm";
+import SpineSearch from "../components/library/SpineSearch";
+import { TYPES, TYPE_KEYS } from "../components/library/mediaTypes";
+import { toast } from "../components/Toast";
+import { searchAnime, searchBooks, searchCartoons, searchGames, searchMovies } from "../services/api";
+import "./catalog.css";
 
-const TYPE_META = {
-  books:    { label: "📚 Books",    accent: "#7c3aed", emoji: "📚", type: "book" },
-  games:    { label: "🎮 Games",    accent: "#10b981", emoji: "🎮", type: "game" },
-  movies:   { label: "🎬 Movies",   accent: "#ef4444", emoji: "🎬", type: "movie" },
-  cartoons: { label: "🎨 Cartoons", accent: "#f59e0b", emoji: "🎨", type: "cartoon" },
-  anime:    { label: "⛩️ Anime",    accent: "#ec4899", emoji: "⛩️", type: "anime" },
+const SEARCH = { game: searchGames, book: searchBooks, movie: searchMovies, cartoon: searchCartoons, anime: searchAnime };
+const HINTS = {
+  game: "Hollow Knight", book: "Dune, or its author", movie: "Interstellar", cartoon: "Gravity Falls", anime: "Attack on Titan",
 };
-
-/* ─── Add Modal ─────────────────────────────────────────── */
-const AddModal = ({ item, onClose, onAdded }) => {
-  const [status, setStatus]             = useState("completed");
-  const [rating, setRating]             = useState("");
-  const [finishedDate, setFinishedDate] = useState("");
-  const [notes, setNotes]               = useState("");
-  const [loading, setLoading]           = useState(false);
-  const accent = TYPE_META[item.tabType]?.accent ?? "#7c3aed";
-
-  const handleAdd = async () => {
-    setLoading(true);
-    await createItem({
-      name:          item.title,
-      type:          item.type,
-      cover_url:     item.cover || null,
-      status,
-      rating:        status === "completed" && rating ? Number(rating) : null,
-      finished_date: status === "completed" && finishedDate ? finishedDate : null,
-      notes:         notes || null,
-    });
-    setLoading(false);
-    onAdded(item.title, status);
-    onClose();
-  };
-
-  const inputStyle = {
-    width: "100%", padding: "10px 14px", borderRadius: "10px",
-    border: "1px solid var(--block-border)", background: "rgba(255,255,255,0.04)",
-    color: "var(--text-color)", fontSize: "14px", outline: "none",
-    boxSizing: "border-box", transition: "border-color 0.2s",
-  };
-  const labelStyle = {
-    display: "block", color: "var(--text-color)", opacity: 0.55,
-    fontSize: "11px", fontWeight: "700", letterSpacing: "0.8px",
-    marginBottom: "5px", textTransform: "uppercase",
-  };
-  const focus = e => (e.target.style.borderColor = accent);
-  const blur  = e => (e.target.style.borderColor = "var(--block-border)");
-
-  return (
-    <div onClick={onClose} style={{
-      position: "fixed", inset: 0, zIndex: 2000,
-      display: "flex", alignItems: "center", justifyContent: "center",
-      background: "rgba(0,0,0,0.65)", backdropFilter: "blur(8px)", padding: "20px",
-    }}>
-      <div onClick={e => e.stopPropagation()} style={{
-        width: "100%", maxWidth: "460px",
-        background: "var(--block-bg)", backdropFilter: "blur(24px)",
-        borderRadius: "20px", border: `1px solid ${accent}44`,
-        overflow: "hidden", boxShadow: "0 24px 64px rgba(0,0,0,0.3)",
-      }}>
-        {item.cover && (
-          <div style={{
-            height: "140px",
-            background: `url(${item.cover}) center/cover no-repeat`,
-            position: "relative",
-          }}>
-            <div style={{ position: "absolute", inset: 0,
-              background: "linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 60%)" }} />
-            <div style={{ position: "absolute", bottom: "14px", left: "18px", right: "18px" }}>
-              <p style={{ color: "white", fontWeight: "900", fontSize: "16px",
-                margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>{item.title}</p>
-            </div>
-          </div>
-        )}
-
-        <div style={{ padding: "24px" }}>
-          {!item.cover && (
-            <h3 style={{ margin: "0 0 20px", color: "var(--text-color)",
-              fontWeight: "800", fontSize: "17px" }}>
-              Add "{item.title}"
-            </h3>
-          )}
-
-          <div style={{ marginBottom: "16px" }}>
-            <label style={labelStyle}>Add to</label>
-            <div style={{ display: "flex", gap: "8px" }}>
-              {[
-                { value: "completed", label: "✅ Completed", color: `linear-gradient(135deg,${accent},${accent}cc)` },
-                { value: "wishlist",  label: "🔖 Wishlist",  color: "linear-gradient(135deg,#f59e0b,#d97706)" },
-              ].map(({ value, label, color }) => (
-                <button key={value} type="button" onClick={() => setStatus(value)} style={{
-                  flex: 1, padding: "10px", borderRadius: "10px", cursor: "pointer",
-                  border: status === value ? "none" : "1px solid var(--block-border)",
-                  background: status === value ? color : "rgba(255,255,255,0.04)",
-                  color: status === value ? "white" : "var(--text-color)",
-                  fontWeight: "700", fontSize: "13px", transition: "all 0.18s",
-                }}>{label}</button>
-              ))}
-            </div>
-          </div>
-
-          {status === "completed" && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "14px" }}>
-              <div>
-                <label style={labelStyle}>Rating (1–10)</label>
-                <input style={inputStyle} type="number" min="1" max="10"
-                  placeholder="8" value={rating}
-                  onChange={e => setRating(e.target.value)} onFocus={focus} onBlur={blur} />
-              </div>
-              <div>
-                <label style={labelStyle}>Finished Date</label>
-                <input style={inputStyle} type="date" value={finishedDate}
-                  onChange={e => setFinishedDate(e.target.value)} onFocus={focus} onBlur={blur} />
-              </div>
-            </div>
-          )}
-
-          {status === "wishlist" && (
-            <div style={{
-              background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)",
-              borderRadius: "10px", padding: "10px 14px", marginBottom: "14px",
-              color: "var(--text-color)", opacity: 0.7, fontSize: "13px",
-            }}>
-              🔖 You can add rating & date later when you finish it.
-            </div>
-          )}
-
-          <div style={{ marginBottom: "20px" }}>
-            <label style={labelStyle}>Notes (optional)</label>
-            <textarea style={{ ...inputStyle, minHeight: "70px", resize: "vertical" }}
-              placeholder="Your thoughts..."
-              value={notes} onChange={e => setNotes(e.target.value)}
-              onFocus={focus} onBlur={blur} />
-          </div>
-
-          <div style={{ display: "flex", gap: "8px" }}>
-            <button onClick={handleAdd} disabled={loading} style={{
-              flex: 1, padding: "12px", borderRadius: "10px", border: "none",
-              background: loading ? "rgba(124,58,237,0.4)"
-                : status === "wishlist"
-                  ? "linear-gradient(135deg,#f59e0b,#d97706)"
-                  : `linear-gradient(135deg,${accent},${accent}cc)`,
-              color: "white", fontWeight: "700", fontSize: "14px",
-              cursor: loading ? "not-allowed" : "pointer",
-            }}>
-              {loading ? "⏳ Saving..." : status === "wishlist" ? "🔖 Add to Wishlist" : "✅ Add to Completed"}
-            </button>
-            <button onClick={onClose} style={{
-              padding: "12px 18px", borderRadius: "10px",
-              border: "1px solid var(--block-border)", background: "transparent",
-              color: "var(--text-color)", fontWeight: "600", fontSize: "14px",
-              cursor: "pointer", opacity: 0.6,
-            }}>Cancel</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/* ─── Result Card ───────────────────────────────────────── */
-const ResultCard = ({ item, tabType, onAdd }) => {
-  const [hovered, setHovered] = useState(false);
-  const meta   = TYPE_META[tabType] ?? TYPE_META.books;
-  const accent = meta.accent;
-
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        borderRadius: "16px",
-        border: `1px solid ${hovered ? accent + "55" : "var(--block-border)"}`,
-        background: "var(--block-bg)", backdropFilter: "blur(14px)",
-        overflow: "hidden", display: "flex", flexDirection: "column",
-        transition: "transform 0.2s, box-shadow 0.2s, border-color 0.2s",
-        transform: hovered ? "translateY(-4px)" : "none",
-        boxShadow: hovered
-          ? `0 16px 40px rgba(0,0,0,0.15), 0 0 0 1px ${accent}33`
-          : "0 4px 16px rgba(0,0,0,0.07)",
-      }}
-    >
-      <div style={{
-        height: "180px", flexShrink: 0, position: "relative",
-        background: item.cover
-          ? `url(${item.cover}) center/cover no-repeat`
-          : `linear-gradient(135deg, ${accent}18, ${accent}06)`,
-      }}>
-        {!item.cover && (
-          <div style={{ position: "absolute", inset: 0, display: "flex",
-            alignItems: "center", justifyContent: "center",
-            fontSize: "48px", opacity: 0.3 }}>
-            {meta.emoji}
-          </div>
-        )}
-        <div style={{
-          position: "absolute", top: "10px", left: "10px",
-          padding: "3px 9px", borderRadius: "20px",
-          background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)",
-          color: accent, fontSize: "11px", fontWeight: "700",
-        }}>
-          {meta.emoji} {meta.type}
-        </div>
-      </div>
-
-      <div style={{ padding: "14px", flex: 1, display: "flex", flexDirection: "column", gap: "6px" }}>
-        <h4 style={{
-          margin: 0, color: "var(--text-color)", fontWeight: "700",
-          fontSize: "14px", lineHeight: 1.3,
-          overflow: "hidden", display: "-webkit-box",
-          WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
-        }}>{item.title}</h4>
-
-        {item.authors && (
-          <p style={{ margin: 0, color: "var(--text-color)", opacity: 0.5,
-            fontSize: "12px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            ✍️ {item.authors.join(", ")}
-          </p>
-        )}
-
-        {item.year && (
-          <span style={{ padding: "2px 8px", borderRadius: "20px", fontSize: "11px",
-            background: "rgba(255,255,255,0.06)", color: "var(--text-color)", opacity: 0.55,
-            width: "fit-content" }}>
-            📅 {item.year}
-          </span>
-        )}
-
-        {item.description && (
-          <p style={{
-            margin: 0, color: "var(--text-color)", opacity: 0.55, fontSize: "12px",
-            lineHeight: 1.5, overflow: "hidden", display: "-webkit-box",
-            WebkitLineClamp: 3, WebkitBoxOrient: "vertical",
-          }}>{item.description}</p>
-        )}
-
-        <button
-          onClick={() => onAdd({ ...item, tabType })}
-          style={{
-            marginTop: "auto", padding: "9px", borderRadius: "10px", border: "none",
-            background: hovered
-              ? `linear-gradient(135deg, ${accent}, ${accent}cc)`
-              : "rgba(255,255,255,0.06)",
-            color: hovered ? "white" : "var(--text-color)",
-            fontWeight: "700", fontSize: "13px", cursor: "pointer",
-            transition: "background 0.2s, color 0.2s",
-          }}
-        >
-          ＋ Add to Library
-        </button>
-      </div>
-    </div>
-  );
-};
-
-/* ─── Main Page ─────────────────────────────────────────── */
-const SEARCH_FNS = {
-  books:    searchBooks,
-  games:    searchGames,
-  movies:   searchMovies,
-  cartoons: searchCartoons,
-  anime:    searchAnime,
-};
-
-const PLACEHOLDERS = {
-  books:    "Search books, authors...",
-  games:    "Search games, studios...",
-  movies:   "Search movies...",
-  cartoons: "Search cartoons...",
-  anime:    "Search anime...",
-};
+const plain = (html) => new DOMParser().parseFromString(html ?? "", "text/html").body.textContent.trim();
 
 const CatalogPage = () => {
-  const [query, setQuery]           = useState("");
-  const [results, setResults]       = useState([]);
-  const [tab, setTab]               = useState("books");
-  const [loading, setLoading]       = useState(false);
-  const [selectedItem, setSelectedItem] = useState(null);
-  const [toast, setToast]           = useState(null);
-  const [searched, setSearched]     = useState(false);
+  const [params, setParams] = useSearchParams();
+  const type = TYPES[params.get("type")] ? params.get("type") : "game";
+  const [query, setQuery]   = useState("");
+  // status: idle | loading | done | failed; asked — что именно ищем или нашли
+  const [search, setSearch] = useState({ status: "idle", asked: "", results: [] });
+  const [slow, setSlow]     = useState(false);
+  const [adding, setAdding] = useState(null);
+  const [added, setAdded]   = useState({});
+  const latest = useRef(0);
+  const { many, color } = TYPES[type];
+  const kind = many.toLowerCase();
 
-  const showToast = (title, status) => {
-    setToast({ title, status });
-    setTimeout(() => setToast(null), 3500);
+  const run = useCallback(async (kindKey, text) => {
+    const asked = text.trim();
+    if (!asked) return;
+    const id = ++latest.current;
+    setSlow(false);
+    setSearch({ status: "loading", asked, results: [] });
+    try {
+      const results = await SEARCH[kindKey](asked);
+      if (id === latest.current) setSearch({ status: "done", asked, results });
+    } catch {
+      if (id === latest.current) setSearch({ status: "failed", asked, results: [] });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (search.status !== "loading") return undefined;
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, [search]);
+  useEffect(() => () => { latest.current = -1; }, []);
+
+  const chooseType = (key) => {
+    if (key === type) return;
+    setParams({ type: key }, { replace: true });
+    if (query.trim()) run(key, query);
+    else { latest.current++; setSearch({ status: "idle", asked: "", results: [] }); }
   };
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setLoading(true);
-    setSearched(true);
-    const fn = SEARCH_FNS[tab];
-    const data = await fn(query);
-    setResults(data);
-    setLoading(false);
-  };
-
-  const switchTab = (t) => {
-    setTab(t);
-    setResults([]);
-    setSearched(false);
-    setQuery("");
-  };
-
-  const accent = TYPE_META[tab]?.accent ?? "#7c3aed";
-
+  const { status, asked, results } = search;
   return (
-    <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "24px 16px 60px" }}>
-
-      {/* Header */}
-      <div style={{ marginBottom: "28px" }}>
-        <h1 style={{ color: "var(--text-color)", fontWeight: "900",
-          fontSize: "clamp(26px,4vw,36px)", letterSpacing: "-0.5px", margin: "0 0 6px" }}>
-          🔍 Catalog
-        </h1>
-        <p style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "14px", margin: 0 }}>
-          Search for games, books, movies, cartoons and anime
-        </p>
+    <div className="catalog">
+      <h1>Catalog</h1>
+      <form className="catalog-search" role="search" onSubmit={(e) => { e.preventDefault(); run(type, query); }}>
+        <PiMagnifyingGlassBold aria-hidden="true" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={HINTS[type]} aria-label={`Search ${kind}`} autoFocus />
+        <button type="submit" className="ui-btn is-primary" disabled={!query.trim() || status === "loading"}>Search</button>
+      </form>
+      <div className="ui-choice catalog-types" role="group" aria-label="Where to search">
+        {TYPE_KEYS.map((key) => {
+          const { many: label, Icon } = TYPES[key];
+          return <button key={key} type="button" className="ui-chip" aria-pressed={type === key} onClick={() => chooseType(key)}><Icon /> {label}</button>;
+        })}
       </div>
 
-      {/* Search bar */}
-      <div style={{
-        background: "var(--block-bg)", backdropFilter: "blur(16px)",
-        borderRadius: "18px", border: "1px solid var(--block-border)",
-        padding: "20px", marginBottom: "28px",
-        boxShadow: "0 4px 24px rgba(0,0,0,0.07)",
-      }}>
-        {/* Type tabs */}
-        <div style={{ display: "flex", gap: "8px", marginBottom: "16px", flexWrap: "wrap" }}>
-          {Object.entries(TYPE_META).map(([key, meta]) => (
-            <button key={key} onClick={() => switchTab(key)} style={{
-              padding: "8px 18px", borderRadius: "30px", cursor: "pointer",
-              border: tab === key ? "none" : "1px solid var(--block-border)",
-              background: tab === key
-                ? `linear-gradient(135deg, ${meta.accent}, ${meta.accent}cc)`
-                : "transparent",
-              color: tab === key ? "white" : "var(--text-color)",
-              fontWeight: "700", fontSize: "13px", transition: "all 0.2s",
-              opacity: tab === key ? 1 : 0.55,
-            }}>{meta.label}</button>
-          ))}
-        </div>
-
-        {/* Search input */}
-        <form onSubmit={handleSearch} style={{ display: "flex", gap: "10px" }}>
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={PLACEHOLDERS[tab]}
-            style={{
-              flex: 1, padding: "12px 16px", borderRadius: "12px",
-              border: "1px solid var(--block-border)", background: "rgba(255,255,255,0.04)",
-              color: "var(--text-color)", fontSize: "15px", outline: "none",
-              transition: "border-color 0.2s",
-            }}
-            onFocus={e => (e.target.style.borderColor = accent)}
-            onBlur={e => (e.target.style.borderColor = "var(--block-border)")}
-          />
-          <button type="submit" disabled={loading} style={{
-            padding: "12px 24px", borderRadius: "12px", border: "none",
-            background: loading
-              ? "rgba(124,58,237,0.4)"
-              : `linear-gradient(135deg, ${accent}, ${accent}cc)`,
-            color: "white", fontWeight: "700", fontSize: "14px",
-            cursor: loading ? "not-allowed" : "pointer", whiteSpace: "nowrap",
-          }}>
-            {loading ? "⏳ Searching..." : "Search"}
-          </button>
-        </form>
-      </div>
-
-      {/* Results count */}
-      {searched && !loading && (
-        <p style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "13px", marginBottom: "16px" }}>
-          {results.length === 0
-            ? `No results for "${query}"`
-            : `${results.length} result${results.length !== 1 ? "s" : ""} for "${query}"`}
-        </p>
+      {results.length > 0 ? (
+        <>
+          <p className="catalog-count" role="status">{results.length} found for “{asked}”. Click a cover to add it.</p>
+          <ul className="shelf">
+            {results.map((r, i) => (
+              <li key={r.id} className="shelf-cell" style={{ "--i": Math.min(i, 14) }}>
+                <button type="button" className="shelf-item" onClick={() => setAdding(r)} aria-label={`Add ${r.title}`}>
+                  <Cover item={{ name: r.title, type: r.type, cover_url: r.cover }} />
+                </button>
+                <div className="shelf-label">
+                  <strong title={r.title}>{r.title}</strong>
+                  <span>{added[r.id] ? <b>{added[r.id]}</b> : [r.authors?.[0], r.year].filter(Boolean).join(", ") || "Year unknown"}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <SpineSearch active={status === "loading"} color={color}>
+          {status === "idle" && <>Type a title and I'll go through the {kind}.</>}
+          {status === "loading" && <>{slow ? "Still looking for" : "Looking for"} <strong>“{asked}”</strong> among the {kind}{slow && ", this shelf is a long one"}</>}
+          {status === "done" && (
+            <div className="catalog-none">
+              <p>No {kind} called <strong>“{asked}”</strong>. Try the original title, or put it on the shelf yourself.</p>
+              <button type="button" className="ui-btn" onClick={() => setAdding({ title: asked, type })}>Add “{asked}” by hand</button>
+            </div>
+          )}
+          {status === "failed" && (
+            <div className="catalog-none">
+              <p>The {kind} catalog didn't answer. It's a separate service and it can be down for a while.</p>
+              <button type="button" className="ui-btn is-primary" onClick={() => run(type, asked)}>Try again</button>
+              <button type="button" className="ui-btn" onClick={() => setAdding({ title: asked, type })}>Add by hand</button>
+            </div>
+          )}
+        </SpineSearch>
       )}
 
-      {/* Empty state */}
-      {!searched && !loading && (
-        <div style={{ textAlign: "center", padding: "60px 20px",
-          color: "var(--text-color)", opacity: 0.3 }}>
-          <div style={{ fontSize: "56px", marginBottom: "12px" }}>
-            {TYPE_META[tab]?.emoji}
-          </div>
-          <p style={{ fontSize: "15px", fontWeight: "700", margin: "0 0 4px" }}>
-            Search for {tab} above
-          </p>
-          <p style={{ fontSize: "13px", margin: 0 }}>Results will appear here</p>
-        </div>
-      )}
-
-      {/* Results grid */}
-      {results.length > 0 && (
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
-          gap: "16px",
-        }}>
-          {results.map(item => (
-            <ResultCard key={item.id} item={item} tabType={tab} onAdd={setSelectedItem} />
-          ))}
-        </div>
-      )}
-
-      {selectedItem && (
-        <AddModal
-          item={selectedItem}
-          onClose={() => setSelectedItem(null)}
-          onAdded={showToast}
+      {adding && (
+        <ItemForm
+          preset={{ name: adding.title, type: adding.type, cover_url: adding.cover ?? "", about: plain(adding.description) }}
+          onClose={() => setAdding(null)}
+          onSaved={(saved) => {
+            const place = saved.status === "wishlist" ? "On your wishlist" : "In your library";
+            if (adding.id) setAdded((a) => ({ ...a, [adding.id]: place }));
+            toast.success(`${saved.name}: ${place.toLowerCase()}`);
+            setAdding(null);
+          }}
         />
-      )}
-
-      {toast && (
-        <div style={{
-          position: "fixed", bottom: "28px", left: "50%",
-          transform: "translateX(-50%)",
-          background: toast.status === "wishlist"
-            ? "linear-gradient(135deg,#f59e0b,#d97706)"
-            : "linear-gradient(135deg,#10b981,#059669)",
-          color: "white", padding: "12px 24px", borderRadius: "30px",
-          fontWeight: "700", fontSize: "14px", zIndex: 9999,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
-          animation: "fadeUp 0.3s ease", whiteSpace: "nowrap",
-        }}>
-          <style>{`@keyframes fadeUp { from { opacity:0; transform:translateX(-50%) translateY(12px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }`}</style>
-          {toast.status === "wishlist" ? "🔖" : "✅"} "{toast.title}" added!
-        </div>
       )}
     </div>
   );

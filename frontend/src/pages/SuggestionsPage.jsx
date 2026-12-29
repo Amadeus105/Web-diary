@@ -1,351 +1,221 @@
-import { useState } from "react";
-import { getPlot } from "../services/api";
-import axios from "axios";
+import { useEffect, useRef, useState } from "react";
+import { PiArrowUpBold, PiBookmarkSimpleBold, PiCheckBold, PiShuffleBold } from "react-icons/pi";
+import ParticleAgent from "../components/agent/ParticleAgent";
+import { TYPES, typeOf } from "../components/library/mediaTypes";
+import { createItem, getAISuggestions, getPlot } from "../services/api";
+import "./agent-page.css";
 
-const BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
-const getToken = () => localStorage.getItem("token");
+const LANGUAGES = [["english", "English"], ["russian", "Русский"], ["kazakh", "Қазақша"]];
+const PLOT_TYPES = ["any", "book", "game", "movie"];
+const ANY = { one: "Anything", Icon: PiShuffleBold };
+const PICK_TYPES = [["both", "Books and games"], ["book", "Only books"], ["game", "Only games"]];
+const EXAMPLES = [["Dune", "book"], ["The Witcher 3", "game"], ["Interstellar", "movie"]];
+const STATUS = {
+  idle: "Ready", listening: "Listening", thinking: "Thinking", speaking: "Answering", error: "Something went wrong",
+};
 
-/* ─── constants ─────────────────────────────────────────── */
-const LANGUAGES = [
-  { value: "english", label: "🇬🇧 English" },
-  { value: "russian", label: "🇷🇺 Русский" },
-  { value: "kazakh",  label: "🇰🇿 Қазақша" },
-];
-const MEDIA_TYPES = [
-  { value: "book",  label: "📚 Book"  },
-  { value: "game",  label: "🎮 Game"  },
-  { value: "movie", label: "🎬 Movie" },
-];
+const errorText = (err) => {
+  const status = err?.response?.status;
+  if (!err?.response) return "I can't reach the server. Check the connection and ask again.";
+  if (status === 429) return "Too many questions in a row. Give me a minute and ask again.";
+  return "The AI service didn't answer. Ask again in a moment.";
+};
 
-const STYLES = `
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-}
-@keyframes pulse {
-  0%,100% { opacity: 0.5; }
-  50%      { opacity: 1; }
-}
-`;
+/** Ответ появляется по словам. onDone вызывается, когда текст показан целиком. */
+const Spoken = ({ text, onDone }) => {
+  const words = useRef(text.split(/(\s+)/)).current;
+  const [shown, setShown] = useState(() =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ? words.length : 0);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
 
-/* ─── small helpers ─────────────────────────────────────── */
-const Spinner = () => (
-  <div style={{ width: "18px", height: "18px", borderRadius: "50%",
-    border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "white",
-    animation: "spin 0.7s linear infinite", flexShrink: 0 }} />
-);
+  useEffect(() => {
+    if (shown >= words.length) { doneRef.current?.(); return; }
+    const t = setTimeout(() => setShown((n) => n + 2), 45);
+    return () => clearTimeout(t);
+  }, [shown, words.length]);
 
-const Block = ({ children, style = {} }) => (
-  <div style={{
-    background: "var(--block-bg)", backdropFilter: "blur(6px)",
-    borderRadius: "20px", border: "1px solid var(--block-border)",
-    padding: "24px", boxShadow: "0 4px 24px rgba(0,0,0,0.07)",
-    ...style,
-  }}>{children}</div>
-);
-
-const SectionTitle = ({ children, accent }) => (
-  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "18px" }}>
-    <div style={{ width: "3px", height: "20px", borderRadius: "3px",
-      background: accent, flexShrink: 0 }} />
-    <h3 style={{ color: "var(--text-color)", fontWeight: "800",
-      fontSize: "15px", margin: 0 }}>{children}</h3>
-  </div>
-);
-
-/* ─── Plot Lookup panel ─────────────────────────────────── */
-const PlotLookup = () => {
-  const [query, setQuery]       = useState("");
-  const [mediaType, setMediaType] = useState("book");
-  const [language, setLanguage] = useState("english");
-  const [result, setResult]     = useState(null);
-  const [loading, setLoading]   = useState(false);
-  const [error, setError]       = useState("");
-
-  const handleLookup = async (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setLoading(true); setError(""); setResult(null);
-    try {
-      const data = await getPlot(query.trim(), mediaType, language);
-      setResult(data);
-    } catch {
-      setError("Couldn't fetch the plot. Try again.");
-    }
-    setLoading(false);
-  };
-
-  const inputStyle = {
-    width: "100%", padding: "11px 14px", borderRadius: "11px",
-    border: "1px solid var(--block-border)", background: "rgba(255,255,255,0.04)",
-    color: "var(--text-color)", fontSize: "14px", outline: "none",
-    boxSizing: "border-box", transition: "border-color 0.2s",
-  };
-  const focus = e => (e.target.style.borderColor = "#10b981");
-  const blur  = e => (e.target.style.borderColor = "var(--block-border)");
-
-  const toggleBtn = (options, value, setValue, activeColor) => (
-    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-      {options.map(opt => (
-        <button key={opt.value} type="button" onClick={() => setValue(opt.value)} style={{
-          padding: "7px 14px", borderRadius: "20px", cursor: "pointer", fontSize: "12px",
-          fontWeight: "700", border: value === opt.value ? "none" : "1px solid var(--block-border)",
-          background: value === opt.value ? activeColor : "rgba(255,255,255,0.04)",
-          color: value === opt.value ? "white" : "var(--text-color)",
-          transition: "all 0.15s", opacity: value === opt.value ? 1 : 0.55,
-        }}>{opt.label}</button>
-      ))}
-    </div>
-  );
-
+  // Полный текст сразу доступен экранному диктору и сразу занимает своё место
   return (
-    <Block style={{ animation: "fadeUp 0.4s ease 0.1s both" }}>
-      <SectionTitle accent="#10b981">🔍 Spoiler-Free Plot Lookup</SectionTitle>
-      <p style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "13px",
-        margin: "0 0 18px", lineHeight: 1.5 }}>
-        Enter any book, game, or movie name — get a short spoiler-free summary in your language.
-      </p>
-
-      <form onSubmit={handleLookup}>
-        {/* Search input */}
-        <div style={{ marginBottom: "14px" }}>
-          <input style={inputStyle} placeholder='e.g. "The Witcher 3", "Dune", "Interstellar"'
-            value={query} onChange={e => setQuery(e.target.value)}
-            onFocus={focus} onBlur={blur} />
-        </div>
-
-        {/* Media type */}
-        <div style={{ marginBottom: "12px" }}>
-          <p style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "11px",
-            fontWeight: "700", letterSpacing: "0.6px", margin: "0 0 8px",
-            textTransform: "uppercase" }}>Type</p>
-          {toggleBtn(MEDIA_TYPES, mediaType, setMediaType, "linear-gradient(135deg,#10b981,#059669)")}
-        </div>
-
-        {/* Language */}
-        <div style={{ marginBottom: "18px" }}>
-          <p style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "11px",
-            fontWeight: "700", letterSpacing: "0.6px", margin: "0 0 8px",
-            textTransform: "uppercase" }}>Language</p>
-          {toggleBtn(LANGUAGES, language, setLanguage, "linear-gradient(135deg,#7c3aed,#5b21b6)")}
-        </div>
-
-        <button type="submit" disabled={loading || !query.trim()} style={{
-          display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
-          width: "100%", padding: "12px", borderRadius: "11px", border: "none",
-          background: loading || !query.trim()
-            ? "rgba(16,185,129,0.35)"
-            : "linear-gradient(135deg,#10b981,#059669)",
-          color: "white", fontWeight: "700", fontSize: "14px",
-          cursor: loading || !query.trim() ? "not-allowed" : "pointer",
-          transition: "background 0.2s",
-        }}>
-          {loading ? <><Spinner /> Looking up...</> : "🔍 Get Plot Summary"}
-        </button>
-      </form>
-
-      {/* Error */}
-      {error && (
-        <div style={{
-          marginTop: "16px", padding: "12px 16px", borderRadius: "10px",
-          background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)",
-          color: "#ef4444", fontSize: "13px",
-        }}>⚠️ {error}</div>
-      )}
-
-      {/* Result */}
-      {result && (
-        <div style={{
-          marginTop: "18px", padding: "18px 20px", borderRadius: "14px",
-          background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)",
-          animation: "fadeUp 0.3s ease",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-            <span style={{ fontSize: "18px" }}>
-              {mediaType === "book" ? "📚" : mediaType === "game" ? "🎮" : "🎬"}
-            </span>
-            <h4 style={{ color: "var(--text-color)", fontWeight: "800",
-              fontSize: "15px", margin: 0 }}>{result.title}</h4>
-            <span style={{
-              marginLeft: "auto", padding: "2px 10px", borderRadius: "20px",
-              background: "rgba(16,185,129,0.15)", color: "#10b981",
-              fontSize: "10px", fontWeight: "700", letterSpacing: "0.4px",
-              flexShrink: 0,
-            }}>NO SPOILERS</span>
-          </div>
-          <p style={{ color: "var(--text-color)", opacity: 0.8, fontSize: "14px",
-            margin: 0, lineHeight: 1.7 }}>{result.summary}</p>
-        </div>
-      )}
-    </Block>
+    <p className="say">
+      {words.slice(0, shown).join("")}
+      <span className="say-rest">{words.slice(shown).join("")}</span>
+    </p>
   );
 };
 
-/* ─── AI Recommendations panel ──────────────────────────── */
-const AIRecommendations = () => {
-  const [filterType, setFilterType] = useState("both");
-  const [loading, setLoading]       = useState(false);
-  const [intro, setIntro]           = useState("");
-  const [suggestions, setSuggestions] = useState([]);
-  const [error, setError]           = useState("");
+const Pick = ({ pick, index }) => {
+  const [state, setState] = useState("");
+  const { one, Icon } = typeOf(pick.type);
 
-  const handleGetSuggestions = async () => {
-    setLoading(true); setError(""); setSuggestions([]); setIntro("");
+  const save = async () => {
+    setState("saving");
     try {
-      const response = await axios.post(
-        `${BASE_URL}/suggestions/ai?filter_type=${filterType}`,
-        {},
-        { headers: { Authorization: `Bearer ${getToken()}` } }
-      );
-      setIntro(response.data.intro);
-      setSuggestions(response.data.suggestions);
-    } catch {
-      setError("Failed to get suggestions. Try again.");
-    }
-    setLoading(false);
+      await createItem({ name: pick.title, type: pick.type, status: "wishlist", notes: pick.description });
+      setState("saved");
+    } catch { setState("failed"); }
   };
 
-  const TYPE_ACCENT = { book: "#7c3aed", game: "#10b981" };
+  return (
+    <li style={{ "--i": index }}>
+      <Icon className="pick-icon" title={one} />
+      <div>
+        <strong>{pick.title}</strong>
+        <p>{pick.description}</p>
+      </div>
+      <button type="button" className="pick-save" onClick={save} disabled={state === "saving" || state === "saved"}>
+        {state === "saved" ? <><PiCheckBold /> On wishlist</> : <><PiBookmarkSimpleBold /> {state === "failed" ? "Try again" : "Wishlist"}</>}
+      </button>
+    </li>
+  );
+};
+
+const SuggestionsPage = () => {
+  const [mode, setMode]     = useState("plot");
+  const [query, setQuery]   = useState("");
+  const [plotType, setPlotType] = useState("any");
+  const [pickType, setPickType] = useState("both");
+  const [language, setLanguage] = useState(() => localStorage.getItem("plotLanguage") || "english");
+  const [agent, setAgent]   = useState("idle");
+  const [log, setLog]       = useState([]);
+  const nextId  = useRef(1);
+  const logRef  = useRef(null);
+  const busy = agent === "thinking";
+
+  useEffect(() => {
+    // к началу последнего вопроса, чтобы длинный ответ читался с первой строки
+    const el = logRef.current;
+    const latest = el?.lastElementChild;
+    if (latest && log.length) el.scrollTo({ top: latest.offsetTop - el.offsetTop, behavior: "smooth" });
+  }, [log]);
+
+  const ask = async (question, request) => {
+    const id = nextId.current++;
+    setLog((l) => [...l, { id, question }]);
+    setAgent("thinking");
+    try {
+      const answer = await request();
+      setLog((l) => l.map((m) => (m.id === id ? { ...m, ...answer } : m)));
+      setAgent("speaking");
+    } catch (err) {
+      setLog((l) => l.map((m) => (m.id === id ? { ...m, error: errorText(err) } : m)));
+      setAgent("error");
+    }
+  };
+
+  const askPlot = (title, type = plotType) => {
+    if (!title || busy) return;
+    setQuery("");
+    const label = (name, kind) => (kind && kind !== "any" ? `${name}, the ${typeOf(kind).one.toLowerCase()}` : name);
+    ask(label(title, type), async () => {
+      // Сервер сам узнаёт, книга это или игра, и возвращает правильное название
+      const found = await getPlot(title, type, language);
+      return { text: found.summary, question: label(found.title, found.media_type) };
+    });
+  };
+
+  const askPicks = () => {
+    if (busy) return;
+    ask(`What should I try next? ${PICK_TYPES.find(([k]) => k === pickType)[1]}.`, async () => {
+      const { intro, suggestions } = await getAISuggestions(pickType);
+      return { text: intro || "Here's what I'd pick for you.", picks: suggestions };
+    });
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (mode === "plot") askPlot(query.trim()); else askPicks();
+  };
+
+  const chooseLanguage = (value) => { setLanguage(value); localStorage.setItem("plotLanguage", value); };
+  const settle = () => setAgent((s) => (s === "speaking" ? "idle" : s));
 
   return (
-    <Block style={{ animation: "fadeUp 0.4s ease 0.2s both" }}>
-      <SectionTitle accent="#7c3aed">✨ AI Recommendations</SectionTitle>
-      <p style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "13px",
-        margin: "0 0 18px", lineHeight: 1.5 }}>
-        Get personalized picks based on your completed library.
-      </p>
-
-      {/* Filter */}
-      <div style={{ display: "flex", gap: "6px", marginBottom: "16px", flexWrap: "wrap" }}>
-        {[
-          { value: "both", label: "📚🎮 Both"   },
-          { value: "book", label: "📚 Books"  },
-          { value: "game", label: "🎮 Games"  },
-        ].map(({ value, label }) => (
-          <button key={value} onClick={() => setFilterType(value)} style={{
-            padding: "7px 16px", borderRadius: "20px", cursor: "pointer", fontSize: "12px",
-            fontWeight: "700", border: filterType === value ? "none" : "1px solid var(--block-border)",
-            background: filterType === value ? "linear-gradient(135deg,#7c3aed,#5b21b6)" : "rgba(255,255,255,0.04)",
-            color: filterType === value ? "white" : "var(--text-color)",
-            transition: "all 0.15s", opacity: filterType === value ? 1 : 0.55,
-          }}>{label}</button>
-        ))}
+    <div className="agent" data-state={agent}>
+      <div className="agent-figure">
+        <ParticleAgent state={agent} />
+        <p className="agent-status" role="status">{STATUS[agent]}</p>
       </div>
 
-      {/* Get button */}
-      <button onClick={handleGetSuggestions} disabled={loading} style={{
-        display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
-        width: "100%", padding: "12px", borderRadius: "11px", border: "none",
-        background: loading ? "rgba(124,58,237,0.35)" : "linear-gradient(135deg,#7c3aed,#5b21b6)",
-        color: "white", fontWeight: "700", fontSize: "14px",
-        cursor: loading ? "not-allowed" : "pointer", marginBottom: "20px",
-        transition: "background 0.2s",
-      }}>
-        {loading ? <><Spinner /> Getting recommendations...</> : "✨ Get Recommendations"}
-      </button>
-
-      {error && (
-        <div style={{ padding: "12px 16px", borderRadius: "10px",
-          background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)",
-          color: "#ef4444", fontSize: "13px", marginBottom: "16px",
-        }}>⚠️ {error}</div>
-      )}
-
-      {/* Intro */}
-      {intro && (
-        <div style={{
-          padding: "14px 16px", borderRadius: "12px", marginBottom: "16px",
-          background: "rgba(124,58,237,0.07)", border: "1px solid rgba(124,58,237,0.2)",
-          color: "var(--text-color)", opacity: 0.75, fontStyle: "italic", fontSize: "13px",
-          lineHeight: 1.6,
-        }}>{intro}</div>
-      )}
-
-      {/* Suggestion cards */}
-      {suggestions.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {suggestions.map((s, i) => {
-            const accent = TYPE_ACCENT[s.type] ?? "#7c3aed";
-            return (
-              <div key={i} style={{
-                display: "flex", alignItems: "flex-start", gap: "14px",
-                padding: "14px 16px", borderRadius: "13px",
-                background: `${accent}09`,
-                border: `1px solid ${accent}30`,
-                animation: `fadeUp 0.3s ease ${i * 0.06}s both`,
-              }}>
-                <div style={{
-                  width: "40px", height: "40px", borderRadius: "10px", flexShrink: 0,
-                  background: `${accent}20`, display: "flex",
-                  alignItems: "center", justifyContent: "center", fontSize: "20px",
-                }}>
-                  {s.type === "book" ? "📚" : "🎮"}
+      <div className="agent-talk">
+        <div className="agent-log" ref={logRef}>
+          {log.length === 0 ? (
+            <div className="agent-hello">
+              <h1>{mode === "plot" ? "Which story are you curious about?" : "Let's find your next one"}</h1>
+              <p>
+                {mode === "plot"
+                  ? "Name a book, game or film. I'll tell you how it begins and keep the ending to myself."
+                  : "I'll look at what you've finished in your library and suggest what could come next."}
+              </p>
+              {mode === "plot" && (
+                <div className="agent-examples">
+                  {EXAMPLES.map(([title, type]) => {
+                    const { Icon } = TYPES[type];
+                    return (
+                      <button key={title} type="button" onClick={() => { setPlotType(type); askPlot(title, type); }}>
+                        <Icon aria-hidden="true" /> {title}
+                      </button>
+                    );
+                  })}
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                    <span style={{ color: "var(--text-color)", fontWeight: "800", fontSize: "14px" }}>
-                      {s.title}
-                    </span>
-                    <span style={{
-                      padding: "2px 8px", borderRadius: "20px", fontSize: "10px", fontWeight: "700",
-                      background: `${accent}20`, color: accent, flexShrink: 0,
-                    }}>{s.type}</span>
-                  </div>
-                  <p style={{ color: "var(--text-color)", opacity: 0.6,
-                    fontSize: "12px", margin: 0, lineHeight: 1.5 }}>
-                    {s.description}
-                  </p>
+              )}
+            </div>
+          ) : log.map((m) => (
+            <article key={m.id}>
+              <p className="agent-ask">{m.question}</p>
+              {m.text && <Spoken text={m.text} onDone={settle} />}
+              {m.picks?.length > 0 && <ul className="picks">{m.picks.map((p, i) => <Pick key={i} pick={p} index={i} />)}</ul>}
+              {m.error && <p className="agent-error" role="alert">{m.error}</p>}
+              {!m.text && !m.error && <p className="agent-wait" aria-label="Thinking"><i /><i /><i /></p>}
+            </article>
+          ))}
+        </div>
+
+        <form className="agent-form" onSubmit={submit}>
+          <div className="agent-modes" role="group" aria-label="What to ask">
+            <button type="button" aria-pressed={mode === "plot"} onClick={() => setMode("plot")}>Plot, no spoilers</button>
+            <button type="button" aria-pressed={mode === "picks"} onClick={() => setMode("picks")}>What to try next</button>
+          </div>
+
+          {mode === "plot" ? (
+            <>
+              <div className="agent-input">
+                <input value={query} maxLength={150} placeholder="Title" aria-label="Title"
+                  onChange={(e) => setQuery(e.target.value)}
+                  onFocus={() => setAgent((s) => (s === "thinking" ? s : "listening"))}
+                  onBlur={() => setAgent((s) => (s === "listening" ? "idle" : s))} />
+                <button type="submit" disabled={busy || !query.trim()} aria-label="Ask"><PiArrowUpBold /></button>
+              </div>
+              <div className="agent-options">
+                <div role="group" aria-label="Type">
+                  {PLOT_TYPES.map((key) => {
+                    const { one, Icon } = TYPES[key] ?? ANY;
+                    return <button key={key} type="button" aria-pressed={plotType === key} onClick={() => setPlotType(key)}><Icon /> {one}</button>;
+                  })}
+                </div>
+                <div role="group" aria-label="Answer language">
+                  {LANGUAGES.map(([key, label]) => (
+                    <button key={key} type="button" aria-pressed={language === key} onClick={() => chooseLanguage(key)}>{label}</button>
+                  ))}
                 </div>
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Empty state */}
-      {!loading && suggestions.length === 0 && !error && !intro && (
-        <div style={{ textAlign: "center", padding: "30px 20px",
-          color: "var(--text-color)", opacity: 0.3 }}>
-          <div style={{ fontSize: "40px", marginBottom: "8px",
-            animation: "pulse 2.5s ease infinite" }}>🤖</div>
-          <p style={{ fontSize: "13px", margin: 0 }}>
-            Hit the button to get your personalised picks
-          </p>
-        </div>
-      )}
-    </Block>
-  );
-};
-
-/* ─── Page ──────────────────────────────────────────────── */
-const SuggestionsPage = () => (
-  <>
-    <style>{STYLES}</style>
-    <div style={{ maxWidth: "980px", margin: "0 auto", padding: "24px 16px 60px" }}>
-
-      {/* Header */}
-      <div style={{ marginBottom: "28px", animation: "fadeUp 0.4s ease both" }}>
-        <h1 style={{ color: "var(--text-color)", fontWeight: "900",
-          fontSize: "clamp(24px,4vw,34px)", letterSpacing: "-0.5px", margin: "0 0 6px" }}>
-          🤖 AI Assistant
-        </h1>
-        <p style={{ color: "var(--text-color)", opacity: 0.45, fontSize: "14px", margin: 0 }}>
-          Spoiler-free plot lookup · Personalised recommendations · 3 languages
-        </p>
-      </div>
-
-      {/* Two-column layout on wide screens */}
-      <div style={{ display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px" }}>
-        <PlotLookup />
-        <AIRecommendations />
+            </>
+          ) : (
+            <>
+              <div className="agent-options">
+                <div role="group" aria-label="What to suggest">
+                  {PICK_TYPES.map(([key, label]) => (
+                    <button key={key} type="button" aria-pressed={pickType === key} onClick={() => setPickType(key)}>{label}</button>
+                  ))}
+                </div>
+              </div>
+              <button type="submit" className="agent-go" disabled={busy}>{busy ? "Looking through your library" : "Suggest something"}</button>
+            </>
+          )}
+        </form>
       </div>
     </div>
-  </>
-);
+  );
+};
 
 export default SuggestionsPage;

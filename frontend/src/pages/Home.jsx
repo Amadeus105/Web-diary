@@ -1,665 +1,223 @@
-import { useEffect, useState, useCallback, useRef } from "react";
-import { getItems, getSongs, getStats } from "../services/api";
-import { motion } from "framer-motion";
-import ChromaGrid from "../components/ChromaGrid";
-import { ChromaGridSkeleton, StatPillSkeleton } from "../components/Skeleton";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  PiArrowRightBold, PiBooksFill, PiChartBarFill, PiCheckCircleFill, PiLightningFill, PiMagnifyingGlassBold,
+  PiNotebookFill, PiPlusBold, PiSparkleFill, PiStarFill,
+} from "react-icons/pi";
+import { getItems, getSongs } from "../services/api";
 import FuzzyText from "../components/FuzzyText";
+import ItemDetails from "../components/library/ItemDetails";
+import ItemForm from "../components/library/ItemForm";
+import { TYPES, TYPE_KEYS, formatDate, isWishlist, typeOf } from "../components/library/mediaTypes";
+import MusicCorner from "../components/home/MusicCorner";
+import WhatsNew from "../components/home/WhatsNew";
+import "./home.css";
 
-/* ── Framer-motion variants ── */
-const container = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
+const TITLE_COLORS = {
+  "light":       ["#7c3aed", "#ec4899", "#f59e0b"],
+  "dark":        ["#e2e8f0", "#94a3b8", "#e2e8f0"],
+  "dark-purple": ["#c4b5fd", "#f0abfc", "#fbbf24"],
+  "dark-navy":   ["#60a5fa", "#818cf8", "#38bdf8"],
+  "dark-forest": ["#6ee7b7", "#34d399", "#86efac"],
 };
+const WATCHED = ["movie", "cartoon", "anime"];
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const item = {
-  hidden: { opacity: 0, y: 22 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } },
-};
-
-const GITHUB_OWNER = "Amadeus105";
-const GITHUB_REPO  = "Web-diary";
-
-/* ── Gradient per theme ── */
-const THEME_GRADIENTS = {
-  "light":        ["#7c3aed", "#ec4899", "#f59e0b"],
-  "dark":         ["#e2e8f0", "#94a3b8", "#e2e8f0"],
-  "dark-purple":  ["#c4b5fd", "#f0abfc", "#fbbf24"],
-  "dark-navy":    ["#60a5fa", "#818cf8", "#38bdf8"],
-  "dark-forest":  ["#6ee7b7", "#34d399", "#86efac"],
-};
-
-const useCurrentTheme = () => {
-  const [theme, setTheme] = useState(
-    () => document.documentElement.getAttribute("data-theme") || "light"
-  );
+const useTheme = () => {
+  const read = () => document.documentElement.getAttribute("data-theme") || "light";
+  const [theme, setTheme] = useState(read);
   useEffect(() => {
-    const observer = new MutationObserver(() => {
-      setTheme(document.documentElement.getAttribute("data-theme") || "light");
-    });
+    const observer = new MutationObserver(() => setTheme(read()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => observer.disconnect();
   }, []);
   return theme;
 };
 
-const STYLES = `
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes slideIn {
-  from { opacity: 0; transform: translateX(20px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-@keyframes pulse {
-  0%, 100% { opacity: 0.6; }
-  50%       { opacity: 1; }
-}
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-}
-.home-card { }
-@media (max-width: 900px) {
-  .home-main-grid { grid-template-columns: 1fr !important; }
-}
-@media (max-width: 600px) {
-  .home-pills { grid-template-columns: 1fr 1fr !important; }
-}
-`;
-
-const TYPE_COLORS = {
-  game: "#7c3aed", book: "#10b981", movie: "#ef4444", cartoon: "#f59e0b", anime: "#ec4899",
-};
-const TYPE_EMOJI = { game:"🎮", book:"📚", movie:"🎬", cartoon:"🎨", anime:"⛩️" };
-
-const Block = ({ title, children, minHeight = "280px", style = {}, accent }) => (
-  <div className="home-card" style={{
-    background: "var(--block-bg)", backdropFilter: "blur(14px)",
-    WebkitBackdropFilter: "blur(14px)", borderRadius: "20px",
-    border: "1px solid var(--block-border)", padding: "22px",
-    minHeight, boxShadow: "0 4px 24px rgba(0,0,0,0.07)",
-    transition: "box-shadow 0.25s, transform 0.25s",
-    overflow: "hidden", position: "relative", ...style,
-  }}
-    onMouseEnter={e => { e.currentTarget.style.boxShadow = `0 8px 36px rgba(0,0,0,0.13), 0 0 0 1px ${accent||"#7c3aed"}33`; e.currentTarget.style.transform = "translateY(-2px)"; }}
-    onMouseLeave={e => { e.currentTarget.style.boxShadow = "0 4px 24px rgba(0,0,0,0.07)"; e.currentTarget.style.transform = "none"; }}
-  >
-    {accent && <div style={{ position:"absolute", top:0, left:"24px", right:"24px",
-      height:"2px", borderRadius:"0 0 4px 4px",
-      background:`linear-gradient(90deg,${accent},transparent)`, opacity:0.6 }} />}
-    <h5 style={{ color:"var(--text-color)", marginBottom:"16px", fontWeight:"800", fontSize:"14px" }}>
-      {title}
-    </h5>
-    {children}
-  </div>
-);
-
-const StatPill = ({ emoji, value, label, color }) => (
-  <div className="home-card" style={{
-    background:"var(--block-bg)", backdropFilter:"blur(14px)",
-    borderRadius:"16px", border:"1px solid var(--block-border)",
-    padding:"18px 22px", display:"flex", alignItems:"center",
-    gap:"14px", boxShadow:"0 2px 12px rgba(0,0,0,0.06)", transition:"transform 0.2s",
-  }}
-    onMouseEnter={e => e.currentTarget.style.transform="translateY(-2px)"}
-    onMouseLeave={e => e.currentTarget.style.transform="none"}
-  >
-    <div style={{ width:"44px", height:"44px", borderRadius:"12px", flexShrink:0,
-      background:color+"22", display:"flex", alignItems:"center",
-      justifyContent:"center", fontSize:"22px" }}>{emoji}</div>
-    <div>
-      <div style={{ color:"var(--text-color)", fontWeight:"900", fontSize:"24px", lineHeight:1 }}>{value}</div>
-      <div style={{ color:"var(--text-color)", opacity:0.5, fontSize:"12px", marginTop:"3px" }}>{label}</div>
-    </div>
-  </div>
-);
-
-const EmptyState = ({ emoji="✦", text }) => (
-  <div style={{ display:"flex", flexDirection:"column", alignItems:"center",
-    justifyContent:"center", height:"150px", color:"var(--text-color)",
-    opacity:0.35, fontSize:"13px", gap:"8px" }}>
-    <span style={{ fontSize:"28px", animation:"pulse 2.5s ease infinite" }}>{emoji}</span>
-    {text}
-  </div>
-);
-
-const Loader = ({ columns = 3 }) => <ChromaGridSkeleton columns={columns} />;
-
-/* ── What's New (GitHub commits) ── */
-const WhatsNew = () => {
-  const [commits, setCommits] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState(false);
-
+/** Число, которое быстро досчитывает от нуля до значения. */
+const CountUp = ({ value }) => {
+  const [shown, setShown] = useState(0);
   useEffect(() => {
-    fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/commits?per_page=5`)
-      .then(r => r.json())
-      .then(data => {
-        if (Array.isArray(data)) setCommits(data);
-        else setError(true);
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const timeAgo = (dateStr) => {
-    const diff = Date.now() - new Date(dateStr);
-    const m = Math.floor(diff / 60000);
-    if (m < 60)  return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    if (h < 24)  return `${h}h ago`;
-    const d = Math.floor(h / 24);
-    if (d < 30)  return `${d}d ago`;
-    return new Date(dateStr).toLocaleDateString();
-  };
-
-  // First line of commit message only
-  const shortMsg = (msg) => msg.split("\n")[0].slice(0, 72);
-
-  return (
-    <div className="home-card" style={{
-      background:"var(--block-bg)", backdropFilter:"blur(14px)",
-      borderRadius:"20px", border:"1px solid var(--block-border)",
-      padding:"20px", position:"relative", overflow:"hidden",
-      boxShadow:"0 4px 24px rgba(0,0,0,0.07)",
-    }}>
-      <div style={{ position:"absolute", top:0, left:"20px", right:"20px", height:"2px",
-        background:"linear-gradient(90deg,#f59e0b,#ec4899,transparent)",
-        borderRadius:"0 0 4px 4px" }} />
-
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"16px" }}>
-        <h5 style={{ color:"var(--text-color)", fontWeight:"800", fontSize:"14px", margin:0 }}>
-          🚀 What's New
-        </h5>
-        <a href={`https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/commits`}
-          target="_blank" rel="noreferrer"
-          style={{ color:"var(--text-color)", opacity:0.4, fontSize:"11px",
-            textDecoration:"none", fontWeight:"600" }}>
-          View all →
-        </a>
-      </div>
-
-      {loading ? (
-        <div style={{ display:"flex", justifyContent:"center", padding:"20px" }}>
-          <div style={{ width:"20px", height:"20px", borderRadius:"50%",
-            border:"2px solid var(--block-border)", borderTopColor:"#f59e0b",
-            animation:"spin 0.8s linear infinite" }} />
-        </div>
-      ) : error ? (
-        <p style={{ color:"var(--text-color)", opacity:0.3, fontSize:"13px", margin:0, textAlign:"center" }}>
-          Could not load updates
-        </p>
-      ) : (
-        <div style={{ display:"flex", flexDirection:"column", gap:"0" }}>
-          {commits.map((c, i) => (
-            <a key={c.sha} href={c.html_url} target="_blank" rel="noreferrer"
-              style={{ textDecoration:"none", display:"block",
-                padding:"10px 0",
-                borderBottom: i < commits.length - 1 ? "1px solid var(--block-border)" : "none",
-              }}
-              onMouseEnter={e => e.currentTarget.style.opacity="0.8"}
-              onMouseLeave={e => e.currentTarget.style.opacity="1"}
-            >
-              <div style={{ display:"flex", alignItems:"flex-start", gap:"10px" }}>
-                <div style={{
-                  width:"28px", height:"28px", borderRadius:"8px", flexShrink:0,
-                  background:"rgba(245,158,11,0.12)",
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                  fontSize:"13px",
-                }}>
-                  {i === 0 ? "✨" : "🔧"}
-                </div>
-                <div style={{ flex:1, minWidth:0 }}>
-                  <p style={{ color:"var(--text-color)", fontWeight:"600", fontSize:"13px",
-                    margin:"0 0 2px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                    {shortMsg(c.commit.message)}
-                  </p>
-                  <span style={{ color:"var(--text-color)", opacity:0.35, fontSize:"11px" }}>
-                    {timeAgo(c.commit.author.date)}
-                  </span>
-                </div>
-              </div>
-            </a>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-
-/* ── Song of the Day + Today's Listen ── */
-const SongOfDayWidget = ({ top100 }) => {
-  const today = new Date().toDateString();
-  const [todayListen, setTodayListen] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("todayListen") || "null");
-      return saved?.date === today ? saved.song : null;
-    } catch { return null; }
-  });
-  const [search, setSearch]         = useState("");
-  const [results, setResults]       = useState([]);
-  const [searching, setSearching]   = useState(false);
-  const [showSearch, setShowSearch] = useState(false);
-  const audioRef  = useRef(null);
-  const [playing, setPlaying]   = useState(false);
-  const [progress, setProgress] = useState(0);
-
-  const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
-  const songOfDay = top100.length > 0 ? top100[dayOfYear % top100.length] : null;
-
-  useEffect(() => {
-    if (!search.trim()) { setResults([]); return; }
-    const t = setTimeout(async () => {
-      setSearching(true);
-      try {
-        const res  = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(search)}&media=music&entity=song&limit=5`);
-        const data = await res.json();
-        setResults(data.results || []);
-      } catch { setResults([]); }
-      setSearching(false);
-    }, 400);
-    return () => clearTimeout(t);
-  }, [search]);
-
-  const saveTodayListen = (track) => {
-    const song = {
-      title: track.trackName, artist: track.artistName,
-      cover_url: track.artworkUrl100?.replace("100x100bb","300x300bb"),
-      previewUrl: track.previewUrl, link: track.trackViewUrl,
+    if (value == null) return undefined;
+    if (reducedMotion()) { setShown(value); return undefined; }
+    let frame;
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 800));
+      setShown(Math.round(value * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
     };
-    localStorage.setItem("todayListen", JSON.stringify({ date: today, song }));
-    setTodayListen(song); setSearch(""); setResults([]); setShowSearch(false);
-  };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <b>{value == null ? "–" : shown}</b>;
+};
 
-  const clearToday = () => {
-    localStorage.removeItem("todayListen");
-    setTodayListen(null);
-    if (audioRef.current) { audioRef.current.pause(); setPlaying(false); }
-  };
+const Stat = ({ Icon, value, label, color, to, n }) => (
+  <Link to={to} className="stat" style={{ "--c": color, "--n": n }}>
+    <span className="stat-icon"><Icon aria-hidden="true" /></span>
+    <span><CountUp value={value} /><span>{label}</span></span>
+  </Link>
+);
 
-  const togglePlay = (url) => {
-    if (!url) return;
-    if (playing) { audioRef.current.pause(); setPlaying(false); }
-    else { audioRef.current.src = url; audioRef.current.play(); setPlaying(true); }
-  };
+const followPointer = (e) => {
+  const box = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--x", `${e.clientX - box.left}px`);
+  e.currentTarget.style.setProperty("--y", `${e.clientY - box.top}px`);
+};
 
+const Poster = ({ item, onOpen }) => {
+  const [broken, setBroken] = useState(false);
+  const { color, Icon } = typeOf(item.type);
   return (
-    <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
-      <audio ref={audioRef}
-        onEnded={() => { setPlaying(false); setProgress(0); }}
-        onTimeUpdate={() => {
-          if (audioRef.current)
-            setProgress((audioRef.current.currentTime / audioRef.current.duration) * 100 || 0);
-        }}
-      />
-      <div className="home-card" style={{
-        background:"var(--block-bg)", backdropFilter:"blur(14px)",
-        borderRadius:"20px", border:"1px solid var(--block-border)",
-        padding:"18px", position:"relative", overflow:"hidden",
-        boxShadow:"0 4px 24px rgba(0,0,0,0.07)",
-      }}>
-        <div style={{ position:"absolute", top:0, left:"20px", right:"20px", height:"2px",
-          background:"linear-gradient(90deg,#f59e0b,transparent)", borderRadius:"0 0 4px 4px" }} />
-        <p style={{ color:"var(--text-color)", opacity:0.5, fontSize:"11px",
-          fontWeight:"700", letterSpacing:"0.6px", margin:"0 0 14px" }}>🎵 SONG OF THE DAY</p>
-        {!songOfDay ? (
-          <p style={{ color:"var(--text-color)", opacity:0.3, fontSize:"13px", margin:0 }}>
-            Add songs to Top 100 first
-          </p>
-        ) : (
-          <div style={{ display:"flex", alignItems:"center", gap:"12px" }}>
-            {songOfDay.cover_url
-              ? <img src={songOfDay.cover_url} alt={songOfDay.title}
-                  style={{ width:"52px", height:"52px", borderRadius:"10px", objectFit:"cover", flexShrink:0 }} />
-              : <div style={{ width:"52px", height:"52px", borderRadius:"10px", flexShrink:0,
-                  background:"linear-gradient(135deg,#f59e0b33,#7c3aed33)",
-                  display:"flex", alignItems:"center", justifyContent:"center", fontSize:"24px" }}>🎵</div>
-            }
-            <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ color:"var(--text-color)", fontWeight:"800", fontSize:"14px",
-                overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{songOfDay.title}</div>
-              <div style={{ color:"var(--text-color)", opacity:0.5, fontSize:"12px" }}>{songOfDay.artist}</div>
-            </div>
-            {songOfDay.link && (
-              <a href={songOfDay.link} target="_blank" rel="noreferrer"
-                style={{ background:"#1db954", color:"white", borderRadius:"8px",
-                  padding:"5px 12px", fontSize:"12px", textDecoration:"none",
-                  fontWeight:"700", flexShrink:0 }}>▶</a>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="home-card" style={{
-        background:"var(--block-bg)", backdropFilter:"blur(14px)",
-        borderRadius:"20px", border:"1px solid var(--block-border)",
-        padding:"16px", boxShadow:"0 4px 24px rgba(0,0,0,0.07)",
-      }}>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"12px" }}>
-          <p style={{ color:"var(--text-color)", opacity:0.5, fontSize:"11px",
-            fontWeight:"700", letterSpacing:"0.6px", margin:0 }}>🎧 TODAY'S LISTEN</p>
-          {!todayListen && (
-            <button onClick={() => setShowSearch(!showSearch)} style={{
-              background: showSearch ? "rgba(124,58,237,0.25)" : "rgba(124,58,237,0.12)",
-              border:"none", cursor:"pointer", color:"#7c3aed",
-              fontSize:"11px", fontWeight:"700", borderRadius:"6px", padding:"4px 10px",
-            }}>+ Add</button>
-          )}
-          {todayListen && (
-            <button onClick={clearToday} style={{ background:"none", border:"none",
-              cursor:"pointer", color:"var(--text-color)", opacity:0.3, fontSize:"16px" }}>✕</button>
-          )}
-        </div>
-        {todayListen ? (
-          <>
-            <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
-              {todayListen.cover_url
-                ? <img src={todayListen.cover_url} alt={todayListen.title}
-                    style={{ width:"44px", height:"44px", borderRadius:"8px", objectFit:"cover", flexShrink:0 }} />
-                : <div style={{ width:"44px", height:"44px", borderRadius:"8px", flexShrink:0,
-                    background:"linear-gradient(135deg,#7c3aed33,#10b98133)",
-                    display:"flex", alignItems:"center", justifyContent:"center", fontSize:"20px" }}>🎵</div>
-              }
-              <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ color:"var(--text-color)", fontWeight:"700", fontSize:"13px",
-                  overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{todayListen.title}</div>
-                <div style={{ color:"var(--text-color)", opacity:0.5, fontSize:"11px" }}>{todayListen.artist}</div>
-              </div>
-              {todayListen.previewUrl && (
-                <button onClick={() => togglePlay(todayListen.previewUrl)} style={{
-                  width:"32px", height:"32px", borderRadius:"50%", border:"none", cursor:"pointer",
-                  background: playing ? "#7c3aed" : "rgba(124,58,237,0.15)",
-                  color: playing ? "white" : "#7c3aed", fontSize:"13px", flexShrink:0,
-                  display:"flex", alignItems:"center", justifyContent:"center", transition:"all 0.2s",
-                }}>{playing ? "⏸" : "▶"}</button>
-              )}
-            </div>
-            {playing && (
-              <div style={{ marginTop:"8px", background:"var(--block-border)", borderRadius:"3px", height:"2px" }}>
-                <div style={{ width:`${progress}%`, height:"100%", borderRadius:"3px",
-                  background:"linear-gradient(90deg,#7c3aed,#10b981)", transition:"width 0.5s linear" }} />
-              </div>
-            )}
-            <p style={{ color:"var(--text-color)", opacity:0.25, fontSize:"10px", margin:"8px 0 0" }}>
-              disappears tomorrow ✦
-            </p>
-          </>
-        ) : (
-          <>
-            {showSearch ? (
-              <div style={{ position:"relative" }}>
-                <input value={search} onChange={e => setSearch(e.target.value)}
-                  placeholder="Search on iTunes..." autoFocus
-                  style={{ width:"100%", background:"rgba(255,255,255,0.05)",
-                    border:"1px solid var(--block-border)", borderRadius:"10px",
-                    padding:"8px 12px", color:"var(--text-color)", outline:"none",
-                    fontSize:"13px", boxSizing:"border-box" }}
-                />
-                {searching && (
-                  <div style={{ position:"absolute", right:"10px", top:"50%", transform:"translateY(-50%)",
-                    width:"14px", height:"14px", borderRadius:"50%",
-                    border:"2px solid var(--block-border)", borderTopColor:"#7c3aed",
-                    animation:"spin 0.8s linear infinite" }} />
-                )}
-                {results.length > 0 && (
-                  <div style={{ position:"absolute", top:"calc(100% + 6px)", left:0, right:0, zIndex:300,
-                    background:"var(--block-bg)", backdropFilter:"blur(20px)",
-                    borderRadius:"12px", border:"1px solid var(--block-border)",
-                    boxShadow:"0 12px 40px rgba(0,0,0,0.25)", overflow:"hidden" }}>
-                    {results.map(t => (
-                      <div key={t.trackId} onClick={() => saveTodayListen(t)} style={{
-                        display:"flex", alignItems:"center", gap:"10px",
-                        padding:"10px 14px", cursor:"pointer",
-                        borderBottom:"1px solid var(--block-border)", transition:"background 0.15s",
-                      }}
-                        onMouseEnter={e => e.currentTarget.style.background="rgba(124,58,237,0.08)"}
-                        onMouseLeave={e => e.currentTarget.style.background="transparent"}
-                      >
-                        <img src={t.artworkUrl100} alt={t.trackName}
-                          style={{ width:"36px", height:"36px", borderRadius:"6px", objectFit:"cover", flexShrink:0 }} />
-                        <div style={{ minWidth:0 }}>
-                          <div style={{ color:"var(--text-color)", fontWeight:"700", fontSize:"12px",
-                            overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{t.trackName}</div>
-                          <div style={{ color:"var(--text-color)", opacity:0.5, fontSize:"11px" }}>{t.artistName}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p style={{ color:"var(--text-color)", opacity:0.3, fontSize:"13px", margin:0 }}>
-                What are you listening to today?
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
-      <div className="home-card" style={{
-        background:"linear-gradient(135deg,rgba(124,58,237,0.15),rgba(16,185,129,0.08))",
-        borderRadius:"16px", border:"1px solid var(--block-border)",
-        padding:"16px", display:"flex", flexDirection:"column", gap:"8px",
-      }}>
-        <p style={{ color:"var(--text-color)", opacity:0.5, fontSize:"11px",
-          fontWeight:"700", letterSpacing:"0.6px", margin:0 }}>QUICK LINKS</p>
-        {[
-          { label:"📋 My Completed List", href:"/completed" },
-          { label:"🔍 Browse Catalog",    href:"/catalog" },
-          { label:"🤖 AI Suggestions",    href:"/suggestions" },
-        ].map(({ label, href }) => (
-          <a key={href} href={href} style={{
-            display:"block", padding:"8px 12px", borderRadius:"10px",
-            background:"rgba(255,255,255,0.04)", border:"1px solid var(--block-border)",
-            color:"var(--text-color)", textDecoration:"none", fontSize:"13px",
-            fontWeight:"600", transition:"background 0.2s",
-          }}
-            onMouseEnter={e => e.currentTarget.style.background="rgba(124,58,237,0.12)"}
-            onMouseLeave={e => e.currentTarget.style.background="rgba(255,255,255,0.04)"}
-          >{label}</a>
-        ))}
-      </div>
-    </div>
+    <li style={{ "--c": color }}>
+      <button type="button" className="poster" onClick={() => onOpen(item)} onPointerMove={followPointer}>
+        {item.cover_url && !broken
+          ? <img src={item.cover_url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+          : <span className="poster-empty"><Icon aria-hidden="true" /></span>}
+        <span className="poster-text">
+          <strong>{item.name}</strong>
+          <span>
+            {item.rating != null && <b><PiStarFill aria-label="Rating" />{item.rating}</b>}
+            {formatDate(item.finished_date)}
+          </span>
+        </span>
+      </button>
+    </li>
   );
 };
 
-/* ── Main ── */
+/** Панель с постерами. Свободное место занимает плитка «добавить». */
+const PosterPanel = ({ title, type, items, slots = 6, cols = 3, failed, onRetry, onOpen, onAdd, n }) => {
+  const { Icon, color } = TYPES[type];
+  return (
+    <section className="home-panel" style={{ "--c": color, "--n": n }}>
+      <div className="panel-head">
+        <h2><Icon aria-hidden="true" /> {title}</h2>
+        {items?.length > 0 && <Link to={type === "movie" ? "/completed" : `/completed?type=${type}`}>All <PiArrowRightBold /></Link>}
+      </div>
+      {failed ? (
+        <p className="home-quiet">This list didn't load. <button type="button" className="home-retry" onClick={onRetry}>Try again</button></p>
+      ) : (
+        <ul className="posters" style={{ "--cols": cols }}>
+          {items
+            ? items.slice(0, slots).map((item) => <Poster key={item.id} item={item} onOpen={onOpen} />)
+            : Array.from({ length: slots }, (_, i) => <li key={i}><span className="poster-ghost" /></li>)}
+          {items && items.length < slots && (
+            <li>
+              <button type="button" className="poster-add" onClick={() => onAdd(type)}>
+                <PiPlusBold aria-hidden="true" /> {items.length ? "Add" : `Add your first ${TYPES[type].one.toLowerCase()}`}
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+};
+
+const LINKS = [
+  ["/diary", "My diary", PiNotebookFill],
+  ["/completed", "My library", PiBooksFill],
+  ["/catalog", "Catalog", PiMagnifyingGlassBold],
+  ["/suggestions", "Ask AI", PiSparkleFill],
+];
+
 const Home = () => {
-  const currentTheme          = useCurrentTheme();
-  const fuzzyGradient         = THEME_GRADIENTS[currentTheme] ?? THEME_GRADIENTS["light"];
-  const [games, setGames]     = useState([]);
-  const [books, setBooks]     = useState([]);
-  const [media, setMedia]     = useState([]);
-  const [top100, setTop100]   = useState([]);
-  const [stats, setStats]     = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [theme, setTheme]     = useState(document.documentElement.getAttribute("data-theme") || "light");
+  const theme = useTheme();
+  const [items, setItems]   = useState(null);
+  const [songs, setSongs]   = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [openItem, setOpenItem] = useState(null);
+  const [adding, setAdding]     = useState(null);   // тип новой записи
+
+  const loadItems = useCallback(async () => {
+    try {
+      setFailed(false);
+      setItems((await getItems()).filter((i) => !isWishlist(i)));
+    } catch { setFailed(true); }
+  }, []);
 
   useEffect(() => {
-    const observer = new MutationObserver(() =>
-      setTheme(document.documentElement.getAttribute("data-theme") || "light")
-    );
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => observer.disconnect();
-  }, []);
+    loadItems();
+    getSongs("top100").then(setSongs).catch(() => {});
+  }, [loadItems]);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    const [g, b, mv, ct, an, allTop100, statsData] = await Promise.all([
-      getItems("game",    6, "completed"),
-      getItems("book",    6, "completed"),
-      getItems("movie",   6, "completed"),
-      getItems("cartoon", 6, "completed"),
-      getItems("anime",   6, "completed"),
-      getSongs("top100"),
-      getStats(),
-    ]);
-    setGames(g);
-    setBooks(b);
-    setMedia([...mv, ...ct, ...an].slice(0, 6));
-    setTop100(allTop100);
-    setStats(statsData);
-    setLoading(false);
-  }, []);
+  const of = (...types) => items?.filter((i) => types.includes(i.type));
+  const games = of("game"), books = of("book"), watched = of(...WATCHED);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  const categories = useMemo(() => {
+    const rows = TYPE_KEYS.map((type) => {
+      const list = (items ?? []).filter((i) => i.type === type);
+      const rated = list.filter((i) => i.rating != null);
+      return {
+        type, count: list.length,
+        avg: rated.length ? (rated.reduce((sum, i) => sum + i.rating, 0) / rated.length).toFixed(1).replace(".0", "") : null,
+      };
+    }).filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
+    return rows.map((row) => ({ ...row, part: `${(row.count / rows[0].count) * 100}%` }));
+  }, [items]);
 
-  const isDark = theme !== "light";
-
-  const toGridItems = (items, fallbackColor) => items.map(item => ({
-    image: item.cover_url || `https://via.placeholder.com/300x200/170d27/ffffff?text=${encodeURIComponent(item.name)}`,
-    title: item.name,
-    subtitle: item.finished_date ? `📅 ${item.finished_date}` : "No date",
-    handle: item.rating ? `⭐ ${item.rating}/10` : "No rating",
-    borderColor: TYPE_COLORS[item.type] || fallbackColor,
-    gradient: isDark ? `linear-gradient(145deg,#111,#000)` : `linear-gradient(145deg,#f5f5ff,#fff)`,
-  }));
-
-  const mediaCount = stats?.by_type
-    ?.filter(t => ["movie","cartoon","anime"].includes(t.type))
-    .reduce((s,t) => s + t.count, 0) ?? media.length;
-
-  const totalItems = games.length + books.length + media.length;
+  const panel = { failed: failed && !items, onRetry: loadItems, onOpen: setOpenItem, onAdd: setAdding };
 
   return (
-    <>
-      <style>{STYLES}</style>
-      <div style={{ padding:"16px 0 60px" }}>
+    <div className="home">
+      <header className="home-title">
+        <h1 aria-label="Web Diary">
+          <FuzzyText
+            fontSize="clamp(36px, 7vw, 84px)" fontWeight={700} fontFamily="Unbounded" gradient={TITLE_COLORS[theme] ?? TITLE_COLORS.light}
+            baseIntensity={0} hoverIntensity={0.7} fuzzRange={16} transitionDuration={220}
+            glitchMode={!reducedMotion()} glitchInterval={4500} glitchDuration={260}
+          >
+            Web Diary
+          </FuzzyText>
+        </h1>
+        <p>Everything you've played, read and watched, in one place</p>
+      </header>
 
-        {/* Hero */}
-        <div style={{ textAlign:"center", marginBottom:"36px", animation:"fadeUp 0.5s ease both", position:"relative", overflow:"hidden" }}>
-
-          <div style={{ margin:"0 0 6px", display:"flex", justifyContent:"center" }}>
-            <FuzzyText
-              fontSize="clamp(52px, 7vw, 68px)"
-              fontWeight={900}
-              baseIntensity={0.08}
-              hoverIntensity={0.35}
-              enableHover
-              fuzzRange={10}
-              transitionDuration={200}
-              gradient={fuzzyGradient}
-            >
-              Web Diary
-            </FuzzyText>
-          </div>
-          <p style={{ color:"var(--text-color)", opacity:0.4, fontSize:"15px", margin:0 }}>
-            Everything you've played, read &amp; watched — in one place
-          </p>
-        </div>
-
-        {/* Stat Pills */}
-        <motion.div className="home-pills"
-          variants={container} initial="hidden" animate="show"
-          style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:"12px", marginBottom:"24px" }}>
-          {loading ? (
-            <><StatPillSkeleton /><StatPillSkeleton /><StatPillSkeleton /><StatPillSkeleton /></>
-          ) : (
-            <>
-              <motion.div variants={item}><StatPill emoji="✅" value={stats?.total ?? totalItems} label="Total completed" color="#7c3aed" /></motion.div>
-              <motion.div variants={item}><StatPill emoji="🎮" value={stats?.by_type?.find(t=>t.type==="game")?.count ?? games.length} label="Games" color="#7c3aed" /></motion.div>
-              <motion.div variants={item}><StatPill emoji="📚" value={stats?.by_type?.find(t=>t.type==="book")?.count ?? books.length} label="Books" color="#10b981" /></motion.div>
-              <motion.div variants={item}><StatPill emoji="🎬" value={mediaCount} label="Movies & Anime" color="#ef4444" /></motion.div>
-            </>
-          )}
-        </motion.div>
-
-        {/* Games | Song Widget | Books */}
-        <motion.div className="home-main-grid"
-          variants={container} initial="hidden" animate="show"
-          style={{ display:"grid", gridTemplateColumns:"1fr 280px 1fr", gap:"16px", marginBottom:"16px" }}>
-
-          <motion.div variants={item}>
-            <Block title="🎮 Completed Games" accent="#7c3aed" minHeight="320px">
-              {loading ? <Loader /> : games.length === 0
-                ? <EmptyState emoji="🎮" text="No games completed yet" />
-                : <ChromaGrid items={toGridItems(games,"#7c3aed")} columns={3} rows={2} radius={250} />}
-            </Block>
-          </motion.div>
-
-          <motion.div variants={item}><SongOfDayWidget top100={top100} /></motion.div>
-
-          <motion.div variants={item}>
-            <Block title="📚 Completed Books" accent="#10b981" minHeight="320px">
-              {loading ? <Loader /> : books.length === 0
-                ? <EmptyState emoji="📚" text="No books completed yet" />
-                : <ChromaGrid items={toGridItems(books,"#10b981")} columns={3} rows={2} radius={250} />}
-            </Block>
-          </motion.div>
-        </motion.div>
-
-        {/* Combined Media block */}
-        <motion.div variants={item} initial="hidden" animate="show" style={{ marginBottom:"16px" }}>
-          <Block title="🎬 Watched — Movies · Cartoons · Anime" accent="#ef4444" minHeight="260px">
-            {loading ? <Loader /> : media.length === 0
-              ? <EmptyState emoji="🎬" text="No movies, cartoons or anime yet" />
-              : <ChromaGrid items={toGridItems(media,"#ef4444")} columns={6} rows={1} radius={250} />}
-          </Block>
-        </motion.div>
-
-        {/* What's New + By Category */}
-        <motion.div className="home-main-grid"
-          variants={container} initial="hidden" animate="show"
-          style={{ display:"grid",
-            gridTemplateColumns: stats && stats.total > 0 ? "1fr 1fr" : "1fr",
-            gap:"16px", marginBottom:"16px" }}>
-
-          <motion.div variants={item}><WhatsNew /></motion.div>
-
-          {stats && stats.total > 0 && (
-            <motion.div variants={item}>
-            <Block title="🗂 By Category" accent="#7c3aed" minHeight="auto">
-              <div style={{ display:"flex", flexDirection:"column", gap:"14px" }}>
-                {stats.by_type.map(t => {
-                  const color = TYPE_COLORS[t.type] || "#7c3aed";
-                  const max = Math.max(...stats.by_type.map(x => x.count), 1);
-                  return (
-                    <div key={t.type}>
-                      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"6px" }}>
-                        <span style={{ color:"var(--text-color)", fontWeight:"700",
-                          fontSize:"13px", textTransform:"capitalize" }}>
-                          {TYPE_EMOJI[t.type]} {t.type}
-                        </span>
-                        <span style={{ color:"var(--text-color)", opacity:0.5, fontSize:"12px" }}>
-                          {t.count} · {t.avg_rating ? `⭐ ${t.avg_rating}` : "—"}
-                        </span>
-                      </div>
-                      <div style={{ background:"var(--block-border)", borderRadius:"6px", height:"8px" }}>
-                        <div style={{ width:`${(t.count/max)*100}%`, height:"100%",
-                          borderRadius:"6px", background:color, transition:"width 0.8s ease" }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Block>
-            </motion.div>
-          )}
-        </motion.div>
-
-        {/* Empty banner */}
-        {!loading && totalItems === 0 && (
-          <div className="home-card" style={{ textAlign:"center", padding:"40px 20px",
-            background:"var(--block-bg)", backdropFilter:"blur(14px)",
-            borderRadius:"20px", border:"1px dashed var(--block-border)" }}>
-            <div style={{ fontSize:"48px", marginBottom:"12px" }}>🚀</div>
-            <h3 style={{ color:"var(--text-color)", fontWeight:"800", margin:"0 0 8px" }}>
-              Your diary is empty — let's fill it!
-            </h3>
-            <p style={{ color:"var(--text-color)", opacity:0.45, fontSize:"14px", margin:"0 0 20px" }}>
-              Head to the Completed page to add your first entry.
-            </p>
-            <a href="/completed" style={{ display:"inline-block", padding:"12px 28px",
-              borderRadius:"12px", background:"linear-gradient(135deg,#7c3aed,#5b21b6)",
-              color:"white", fontWeight:"700", fontSize:"14px", textDecoration:"none" }}>
-              ➕ Add First Entry
-            </a>
-          </div>
-        )}
+      <div className="stats">
+        <Stat n={0} Icon={PiCheckCircleFill} value={items?.length} label="Total completed" color="#4a6fd0" to="/completed" />
+        <Stat n={1} Icon={TYPES.game.Icon} value={games?.length} label="Games" color={TYPES.game.color} to="/completed?type=game" />
+        <Stat n={2} Icon={TYPES.book.Icon} value={books?.length} label="Books" color={TYPES.book.color} to="/completed?type=book" />
+        <Stat n={3} Icon={TYPES.movie.Icon} value={watched?.length} label="Movies and anime" color={TYPES.movie.color} to="/completed" />
       </div>
-    </>
+
+      <div className="home-main">
+        <PosterPanel n={2} title="Completed games" type="game" items={games} {...panel} />
+        <div className="home-side">
+          <MusicCorner top100={songs} />
+          <section className="home-panel" style={{ "--c": "#6f45b8", "--n": 4 }}>
+            <h2><PiLightningFill aria-hidden="true" /> Quick links</h2>
+            <ul className="links">
+              {LINKS.map(([to, label, Icon]) => <li key={to}><Link to={to}><Icon aria-hidden="true" /> {label}</Link></li>)}
+            </ul>
+          </section>
+        </div>
+        <PosterPanel n={4} title="Completed books" type="book" items={books} {...panel} />
+      </div>
+
+      <PosterPanel n={5} title="Movies, cartoons and anime" type="movie" items={watched} cols={6} {...panel} />
+
+      <div className="home-pair">
+        <WhatsNew />
+        <section className="home-panel" style={{ "--c": "#4a6fd0" }}>
+          <h2><PiChartBarFill aria-hidden="true" /> By category</h2>
+          {categories.length ? (
+            <ul className="cats">
+              {categories.map(({ type, count, avg, part }) => (
+                <li key={type} style={{ "--c": TYPES[type].color, "--part": part }}>
+                  <span><strong>{TYPES[type].many}</strong><em>{count}{avg && <><PiStarFill aria-label="Average rating" />{avg}</>}</em></span>
+                  <i aria-hidden="true" />
+                </li>
+              ))}
+            </ul>
+          ) : <p className="home-quiet">Finish something and it will show up here.</p>}
+        </section>
+      </div>
+
+      {openItem && <ItemDetails key={openItem.id} item={openItem} onChanged={loadItems} onClose={() => setOpenItem(null)} />}
+      {adding && <ItemForm preset={{ type: adding }} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); loadItems(); }} />}
+    </div>
   );
 };
 
