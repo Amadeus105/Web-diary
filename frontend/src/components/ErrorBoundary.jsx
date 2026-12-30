@@ -16,6 +16,8 @@ class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.hasError) return this.props.children;
+    // Для украшений: сломались, значит просто не показываем
+    if (this.props.fallback !== undefined) return this.props.fallback;
 
     return (
       <div style={{

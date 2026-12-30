@@ -1,14 +1,23 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import "./aurora-fallback.css";
 
 const AuroraBackground = () => {
   const containerRef = useRef(null);
+  const [noWebgl, setNoWebgl] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+    } catch {
+      // Браузер не даёт WebGL (выключено ускорение, сбой видеокарты): обои рисует CSS
+      setNoWebgl(true);
+      return undefined;
+    }
     // Render at half resolution — big performance win, barely visible difference
     const scale = 0.5;
     renderer.setPixelRatio(1);
@@ -113,15 +122,21 @@ const AuroraBackground = () => {
     };
     window.addEventListener("resize", handleResize);
 
+    // Видеокарта может отобрать WebGL и у открытой страницы
+    const handleLost = () => { cancelAnimationFrame(frameId); setNoWebgl(true); };
+    renderer.domElement.addEventListener("webglcontextlost", handleLost);
+
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener("resize", handleResize);
+      renderer.domElement.removeEventListener("webglcontextlost", handleLost);
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
       geometry.dispose();
       material.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();   // иначе при смене тем копятся занятые контексты
     };
   }, []);
 
@@ -135,7 +150,9 @@ const AuroraBackground = () => {
         zIndex: 0,
         pointerEvents: "none",
       }}
-    />
+    >
+      {noWebgl && <div className="aurora-css"><i /><i /><i /><i /><i /></div>}
+    </div>
   );
 };
 

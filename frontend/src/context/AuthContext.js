@@ -2,9 +2,14 @@ import { createContext, useContext, useState } from "react";
 
 const AuthContext = createContext();
 
+const savedUser = () => {
+  try { return JSON.parse(localStorage.getItem("user")); }
+  catch { return null; }
+};
+
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem("token") || null);
-  const [user, setUser] = useState(JSON.parse(localStorage.getItem("user")) || null);
+  const [user, setUser] = useState(savedUser);
 
   const login = (token, user) => {
     localStorage.setItem("token", token);

@@ -1,0 +1,14 @@
+/* Обои без WebGL: те же косые синие лучи, но на CSS */
+.aurora-css { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 50% at 20% 0%, rgba(30, 80, 255, .16), transparent), radial-gradient(50% 45% at 90% 20%, rgba(120, 40, 255, .12), transparent); }
+.aurora-css i { position: absolute; top: -20%; left: var(--x); width: 3px; height: 38vh; border-radius: 3px; background: linear-gradient(transparent, var(--ray)); opacity: 0; transform: rotate(-56deg); animation: aurora-ray var(--t) linear infinite; animation-delay: var(--d); }
+.aurora-css i:nth-child(1) { --x: 4%;  --ray: #19b8ff; --t: 11s; --d: -2s; }
+.aurora-css i:nth-child(2) { --x: 24%; --ray: #2746ff; --t: 15s; --d: -9s; }
+.aurora-css i:nth-child(3) { --x: 42%; --ray: #7a2bff; --t: 13s; --d: -5s; }
+.aurora-css i:nth-child(4) { --x: 58%; --ray: #19b8ff; --t: 18s; --d: -14s; }
+.aurora-css i:nth-child(5) { --x: -14%; --ray: #2746ff; --t: 16s; --d: -7s; }
+@keyframes aurora-ray {
+  0% { opacity: 0; transform: translate(0, 0) rotate(-56deg); }
+  20%, 60% { opacity: .85; }
+  100% { opacity: 0; transform: translate(90vh, 61vh) rotate(-56deg); }
+}
+@media (prefers-reduced-motion: reduce) { .aurora-css i { animation: none; } }

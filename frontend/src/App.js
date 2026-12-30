@@ -95,10 +95,13 @@ function App() {
 
   return (
     <Router>
-      {theme === "dark"        && <ParticlesBackground />}
-      {theme === "dark-purple" && <AuroraBackground />}
-      {theme === "dark-navy"   && <AuroraBackground />}
-      {theme === "dark-forest" && <AuroraBackground />}
+      {/* Обои не должны ронять сайт */}
+      <ErrorBoundary key={theme} fallback={null}>
+        {theme === "dark"        && <ParticlesBackground />}
+        {theme === "dark-purple" && <AuroraBackground />}
+        {theme === "dark-navy"   && <AuroraBackground />}
+        {theme === "dark-forest" && <AuroraBackground />}
+      </ErrorBoundary>
 
       {/* Vignette sides */}
       <div style={{
@@ -113,7 +116,7 @@ function App() {
 
       <ToastContainer />
       <CardNavbar theme={theme} toggleTheme={toggleTheme} />
-      <MiniAssistant />
+      <ErrorBoundary fallback={null}><MiniAssistant /></ErrorBoundary>
 
       <div style={{
         paddingTop: "80px",
