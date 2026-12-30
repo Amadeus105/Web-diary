@@ -1,15 +1,31 @@
 import axios from "axios";
 import { toast } from "../components/Toast";
+import { waitForServer } from "./serverWake";
 
 const BASE_URL = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
 
 const getToken = () => localStorage.getItem("token");
 const authHeaders = () => ({ Authorization: `Bearer ${getToken()}` });
 
+// Несколько запросов падают разом, а сообщение нужно одно
+let lastOffline = 0;
+const offlineToast = (msg) => {
+  if (Date.now() - lastOffline < 5000) return;
+  lastOffline = Date.now();
+  toast.error(msg);
+};
+
 // ── Global error interceptor ──────────────────────────────────
 axios.interceptors.response.use(
   res => res,
-  err => {
+  async err => {
+    const config = err?.config;
+    // Чтение можно спокойно повторить, когда сервер проснётся. Запись не повторяем: она могла дойти
+    if (!err?.response && err?.code !== "ERR_CANCELED" && config?.method === "get" && !config.retried) {
+      const awake = await waitForServer(`${BASE_URL}/openapi.json`, () => toast.info("Сервер просыпается, это до минуты"));
+      if (awake) return axios({ ...config, retried: true });
+    }
+
     const status  = err?.response?.status;
     const detail  = err?.response?.data?.detail;
 
@@ -37,7 +53,7 @@ axios.interceptors.response.use(
     } else if (status >= 500) {
       toast.error("Ошибка сервера — попробуй позже");
     } else if (!err.response) {
-      toast.error("Нет соединения с сервером");
+      offlineToast(config?.retried ? "Сервер ответил с ошибкой, попробуй позже" : "Нет соединения с сервером");
     }
 
     return Promise.reject(err);
