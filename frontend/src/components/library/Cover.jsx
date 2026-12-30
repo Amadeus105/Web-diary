@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { PiEyeSlashBold } from "react-icons/pi";
+import { thumb, thumbFallback } from "../../services/thumb";
 import { typeOf } from "./mediaTypes";
 import "./library.css";
 
@@ -16,8 +17,8 @@ const Cover = ({ item, className = "" }) => {
         <span className="cover-face">
           <span className="cover-cloth"><b>{item.name}</b><Icon aria-hidden="true" /></span>
           {item.cover_url && state !== "broken" && (
-            <img src={item.cover_url} alt="" loading="lazy" decoding="async" draggable="false"
-              className={state === "ready" ? "is-ready" : ""} onLoad={() => setState("ready")} onError={() => setState("broken")} />
+            <img src={thumb(item.cover_url)} alt="" loading="lazy" decoding="async" draggable="false"
+              className={state === "ready" ? "is-ready" : ""} onLoad={() => setState("ready")} onError={thumbFallback(item.cover_url, () => setState("broken"))} />
           )}
           {item.is_hidden && <span className="cover-hidden" title="Hidden from your profile"><PiEyeSlashBold /></span>}
         </span>

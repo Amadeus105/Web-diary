@@ -5,6 +5,8 @@ import {
   PiNotebookFill, PiPlusBold, PiSparkleFill, PiStarFill,
 } from "react-icons/pi";
 import { getItems, getSongs } from "../services/api";
+import { readCache, writeCache } from "../services/cache";
+import { thumb, thumbFallback } from "../services/thumb";
 import FuzzyText from "../components/FuzzyText";
 import ItemDetails from "../components/library/ItemDetails";
 import ItemForm from "../components/library/ItemForm";
@@ -73,7 +75,7 @@ const Poster = ({ item, onOpen }) => {
     <li style={{ "--c": color }}>
       <button type="button" className="poster" onClick={() => onOpen(item)} onPointerMove={followPointer}>
         {item.cover_url && !broken
-          ? <img src={item.cover_url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+          ? <img src={thumb(item.cover_url)} alt="" loading="lazy" decoding="async" onError={thumbFallback(item.cover_url, () => setBroken(true))} />
           : <span className="poster-empty"><Icon aria-hidden="true" /></span>}
         <span className="poster-text">
           <strong>{item.name}</strong>
@@ -125,8 +127,8 @@ const LINKS = [
 
 const Home = () => {
   const theme = useTheme();
-  const [items, setItems]   = useState(null);
-  const [songs, setSongs]   = useState([]);
+  const [items, setItems]   = useState(() => readCache("items")?.filter((i) => !isWishlist(i)) ?? null);
+  const [songs, setSongs]   = useState(() => readCache("top100") ?? []);
   const [failed, setFailed] = useState(false);
   const [openItem, setOpenItem] = useState(null);
   const [adding, setAdding]     = useState(null);   // тип новой записи
@@ -134,13 +136,15 @@ const Home = () => {
   const loadItems = useCallback(async () => {
     try {
       setFailed(false);
-      setItems((await getItems()).filter((i) => !isWishlist(i)));
+      const all = await getItems();
+      writeCache("items", all);
+      setItems(all.filter((i) => !isWishlist(i)));
     } catch { setFailed(true); }
   }, []);
 
   useEffect(() => {
     loadItems();
-    getSongs("top100").then(setSongs).catch(() => {});
+    getSongs("top100").then((list) => { writeCache("top100", list); setSongs(list); }).catch(() => {});
   }, [loadItems]);
 
   const of = (...types) => items?.filter((i) => types.includes(i.type));

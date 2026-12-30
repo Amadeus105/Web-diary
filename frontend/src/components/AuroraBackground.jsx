@@ -18,8 +18,9 @@ const AuroraBackground = () => {
       setNoWebgl(true);
       return undefined;
     }
-    // Render at half resolution — big performance win, barely visible difference
-    const scale = 0.5;
+    // Рисуем в 0.4 размера: лучи мягкие, разницы не видно, а работы видеокарте на треть меньше, чем при 0.5
+    const scale = 0.4;
+    const viewport = () => [window.innerWidth * scale * 2, window.innerHeight * scale * 2];
     renderer.setPixelRatio(1);
     renderer.setSize(window.innerWidth * scale, window.innerHeight * scale);
     renderer.domElement.style.width  = "100%";
@@ -29,7 +30,7 @@ const AuroraBackground = () => {
     const material = new THREE.ShaderMaterial({
       uniforms: {
         iTime:       { value: 0 },
-        iResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+        iResolution: { value: new THREE.Vector2(...viewport()) },
       },
       vertexShader: `
         void main() {
@@ -118,7 +119,7 @@ const AuroraBackground = () => {
 
     const handleResize = () => {
       renderer.setSize(window.innerWidth * scale, window.innerHeight * scale);
-      material.uniforms.iResolution.value.set(window.innerWidth * scale, window.innerHeight * scale);
+      material.uniforms.iResolution.value.set(...viewport());
     };
     window.addEventListener("resize", handleResize);
 

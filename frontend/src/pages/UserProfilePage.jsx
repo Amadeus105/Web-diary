@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
+import { thumb } from "../services/thumb";
 import { ProfileHeaderSkeleton, CardGridSkeleton, ActivitySkeleton } from "../components/Skeleton";
 import {
   getUserActivity, getActivityComments,
@@ -114,7 +115,7 @@ const ActivityCard = ({ a, myId }) => {
       {a.item_cover && (
         <div style={{
           height:"60px",
-          background:`url(${a.item_cover}) center/cover no-repeat`,
+          background:`url(${thumb(a.item_cover)}) center/cover no-repeat`,
           position:"relative",
         }}>
           <div style={{ position:"absolute", inset:0,
@@ -322,7 +323,7 @@ const ProfileItemCard = ({ item, i }) => {
       <div style={{
         height:"130px",
         background: item.cover_url
-          ? `url(${item.cover_url}) center/cover no-repeat`
+          ? `url(${thumb(item.cover_url)}) center/cover no-repeat`
           : `${accent}18`,
         display:"flex", alignItems:"center", justifyContent:"center",
         fontSize:"36px", position:"relative",

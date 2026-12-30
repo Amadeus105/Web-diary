@@ -14,6 +14,15 @@ import {
 } from "../components/diary/helpers";
 import "../components/diary/diary.css";
 
+// Рукописные шрифты нужны только здесь, поэтому не задерживают остальные страницы
+if (!document.getElementById("diary-fonts")) {
+  const link = document.createElement("link");
+  link.id = "diary-fonts";
+  link.rel = "stylesheet";
+  link.href = "https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=Bad+Script&family=Marck+Script&family=Neucha&family=Pangolin&family=Shantell+Sans:wght@400;700&family=Kalam&family=Patrick+Hand&family=Shadows+Into+Light&family=Dancing+Script:wght@600&display=swap";
+  document.head.appendChild(link);
+}
+
 const FLIP_MS = 800;
 const SPREAD_MIN_WIDTH = 860; // уже этого показываем одну страницу вместо разворота
 const COVER = -1;

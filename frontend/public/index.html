@@ -6,10 +6,17 @@
   <script>
     // Тема ставится до первой отрисовки, иначе тёмная тема мелькает светлым фоном
     try { document.documentElement.setAttribute("data-theme", localStorage.getItem("theme") || "light"); } catch (e) {}
+    // Соединение с сервером открывается заранее, пока качается код
+    (function (api) {
+      if (api.indexOf("http") !== 0) return;
+      var link = document.createElement("link");
+      link.rel = "preconnect"; link.href = api; link.crossOrigin = "anonymous";
+      document.head.appendChild(link);
+    })("%REACT_APP_API_URL%");
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&family=Unbounded:wght@400..700&family=Caveat:wght@400..700&family=Bad+Script&family=Marck+Script&family=Neucha&family=Pangolin&family=Shantell+Sans:wght@400;700&family=Kalam&family=Patrick+Hand&family=Shadows+Into+Light&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&family=Unbounded:wght@400..700&display=swap" rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Web-diary</title>
 </head>

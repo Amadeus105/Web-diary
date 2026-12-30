@@ -24,6 +24,29 @@ NEW_COLUMNS = {
 }
 
 
+# Поиск по этим колонкам идёт почти в каждом запросе; Postgres сам их не индексирует
+INDEXES = {
+    "items": ["user_id"],
+    "songs": ["user_id"],
+    "diary_pages": ["user_id"],
+    "friendships": ["requester_id", "addressee_id"],
+    "messages": ["sender_id", "receiver_id"],
+    "activity_feed": ["user_id"],
+    "activity_comments": ["activity_id"],
+    "plot_cache": ["title"],
+}
+
+
+def add_missing_indexes(engine: Engine) -> None:
+    with engine.begin() as conn:
+        tables = set(inspect(conn).get_table_names())
+        for table, columns in INDEXES.items():
+            if table not in tables:
+                continue
+            for column in columns:
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_{column} ON {table} ({column})"))
+
+
 def add_missing_columns(engine: Engine) -> list[str]:
     added = []
     with engine.begin() as conn:

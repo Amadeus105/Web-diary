@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from "react";
+import { clearCache } from "../services/cache";
 
 const AuthContext = createContext();
 
@@ -19,6 +20,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    clearCache();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setToken(null);

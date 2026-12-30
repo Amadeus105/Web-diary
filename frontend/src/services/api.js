@@ -1,6 +1,7 @@
 import axios from "axios";
 import { toast } from "../components/Toast";
 import { waitForServer } from "./serverWake";
+import { clearCache } from "./cache";
 
 const BASE_URL = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
 
@@ -38,6 +39,7 @@ axios.interceptors.response.use(
       if (!onLoginPage) {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
+        clearCache();
         toast.warning("Сессия истекла — войди снова");
         setTimeout(() => { window.location.href = "/login"; }, 1500);
       }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PiExportBold, PiMagnifyingGlassBold, PiPlusBold } from "react-icons/pi";
 import { exportItems, getItems } from "../services/api";
+import { readCache, writeCache } from "../services/cache";
 import ItemDetails from "./library/ItemDetails";
 import ItemForm from "./library/ItemForm";
 import Shelf, { ShelfSkeleton } from "./library/Shelf";
@@ -16,7 +17,7 @@ const SORTS = {
 };
 
 const ItemList = () => {
-  const [items, setItems]   = useState(null);
+  const [items, setItems]   = useState(() => readCache("items"));
   const [failed, setFailed] = useState(false);
   const [tab, setTab]       = useState("completed");
   const [params] = useSearchParams();   // /completed?type=game открывает сразу нужный раздел
@@ -28,7 +29,9 @@ const ItemList = () => {
 
   const load = useCallback(async () => {
     try {
-      setItems(await getItems());
+      const all = await getItems();
+      writeCache("items", all);
+      setItems(all);
       setFailed(false);
     } catch { setFailed(true); }
   }, []);

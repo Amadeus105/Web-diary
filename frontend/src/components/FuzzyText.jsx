@@ -134,6 +134,7 @@ const FuzzyText = ({
       let currentIntensity = baseIntensity;
       let targetIntensity = baseIntensity;
       let lastFrameTime = 0;
+      let still = false;
       const frameDuration = 1000 / fps;
 
       const startGlitchLoop = () => {
@@ -158,6 +159,14 @@ const FuzzyText = ({
           return;
         }
         lastFrameTime = timestamp;
+
+        // Буквы стоят на месте: перерисовывать их 60 раз в секунду незачем
+        const resting = baseIntensity === 0 && currentIntensity === 0 && !isHovering && !isClicking && !isGlitching;
+        if (resting && still) {
+          animationFrameId = window.requestAnimationFrame(run);
+          return;
+        }
+        still = resting;
 
         ctx.clearRect(
           -fuzzRange - 20,

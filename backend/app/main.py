@@ -5,10 +5,11 @@ from slowapi.errors import RateLimitExceeded
 from .database import engine, Base
 from .routers import items, suggestions, auth, admin, catalog, music, profile, friends, chat, stats, activity, wishes, diary
 from .limiter import limiter
-from .migrations import add_missing_columns
+from .migrations import add_missing_columns, add_missing_indexes
 
 Base.metadata.create_all(bind=engine)
 add_missing_columns(engine)
+add_missing_indexes(engine)
 
 app = FastAPI()
 
@@ -21,6 +22,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    max_age=7200,  # браузер реже переспрашивает разрешение, а это лишний запрос перед каждым
 )
 
 app.include_router(auth.router)

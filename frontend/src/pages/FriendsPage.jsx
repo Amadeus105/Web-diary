@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { thumb, thumbFallback } from "../services/thumb";
 import axios from "axios";
 import BookLoader from "../components/BookLoader";
 
@@ -259,7 +260,7 @@ const FriendsPage = () => {
                       }}>
                         <Avatar username={a.username} avatar={a.avatar_url} size={36} />
                         {a.item_cover && (
-                          <img src={a.item_cover} alt={a.item_name}
+                          <img src={thumb(a.item_cover)} onError={thumbFallback(a.item_cover)} loading="lazy" alt={a.item_name}
                             style={{ width: "36px", height: "36px", borderRadius: "6px", objectFit: "cover" }} />
                         )}
                         <div style={{ flex: 1, minWidth: 0 }}>

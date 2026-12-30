@@ -1,27 +1,32 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import { useAuth } from "./context/AuthContext";
 import { ToastContainer } from "./components/Toast";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { lazyPage } from "./services/lazyPage";
 
-import ParticlesBackground from "./components/Particles";
-import AuroraBackground    from "./components/AuroraBackground";
 import CardNavbar from "./components/CardNavbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
-import Completed from "./pages/Completed";
-import About from "./pages/About";
-import SuggestionsPage from "./pages/SuggestionsPage";
-import LoginPage from "./pages/LoginPage";
-import AdminPage from "./pages/AdminPage";
-import CatalogPage from "./pages/CatalogPage";
-import MusicPage from "./pages/MusicPage";
-import FriendsPage     from "./pages/FriendsPage";
-import ChatPage        from "./pages/ChatPage";
-import UserProfilePage from "./pages/UserProfilePage";
 import MiniAssistant   from "./components/MiniAssistant";
-import DiaryBook from "./pages/DiaryBook";
+
+// Главная грузится сразу, остальные страницы догружаются в фоне, когда браузер свободен
+const Completed = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/Completed"));
+const About = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/About"));
+const SuggestionsPage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/SuggestionsPage"));
+const LoginPage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/LoginPage"));
+const AdminPage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/AdminPage"));
+const CatalogPage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/CatalogPage"));
+const MusicPage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/MusicPage"));
+const FriendsPage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/FriendsPage"));
+const ChatPage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/ChatPage"));
+const UserProfilePage = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/UserProfilePage"));
+const DiaryBook = lazyPage(() => import(/* webpackPrefetch: true */ "./pages/DiaryBook"));
+
+// Живые обои: тяжёлая графика скачивается только для выбранной темы и не задерживает страницу
+const ParticlesBackground = lazyPage(() => import("./components/Particles"));
+const AuroraBackground    = lazyPage(() => import("./components/AuroraBackground"));
 
 const ProtectedRoute = ({ children }) => {
   const { token } = useAuth();
@@ -42,8 +47,9 @@ const pageVariants = {
 const AnimatedRoutes = () => {
   const location = useLocation();
   return (
+    <LazyMotion features={domAnimation}>
     <AnimatePresence mode="wait">
-      <motion.div
+      <m.div
         key={location.pathname}
         variants={pageVariants}
         initial="initial"
@@ -51,6 +57,7 @@ const AnimatedRoutes = () => {
         exit="exit"
         style={{ width: "100%" }}
       >
+        <Suspense fallback={<div style={{ minHeight: "70vh" }} aria-busy="true" />}>
         <Routes location={location}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
@@ -66,8 +73,10 @@ const AnimatedRoutes = () => {
           <Route path="/u/:username" element={<UserProfilePage />} />
           <Route path="/diary" element={<ProtectedRoute><DiaryBook /></ProtectedRoute>} />
         </Routes>
-      </motion.div>
+        </Suspense>
+      </m.div>
     </AnimatePresence>
+    </LazyMotion>
   );
 };
 
@@ -97,10 +106,12 @@ function App() {
     <Router>
       {/* Обои не должны ронять сайт */}
       <ErrorBoundary key={theme} fallback={null}>
+        <Suspense fallback={null}>
         {theme === "dark"        && <ParticlesBackground />}
         {theme === "dark-purple" && <AuroraBackground />}
         {theme === "dark-navy"   && <AuroraBackground />}
         {theme === "dark-forest" && <AuroraBackground />}
+        </Suspense>
       </ErrorBoundary>
 
       {/* Vignette sides */}

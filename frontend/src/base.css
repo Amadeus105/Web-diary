@@ -1,0 +1,11 @@
+/* Всё, что сайту нужно от Bootstrap сверх reboot: сам файл весил 230 КБ */
+.container { width: 100%; margin-inline: auto; padding-inline: 12px; }
+@media (min-width: 576px)  { .container { max-width: 540px; } }
+@media (min-width: 768px)  { .container { max-width: 720px; } }
+@media (min-width: 992px)  { .container { max-width: 960px; } }
+@media (min-width: 1200px) { .container { max-width: 1140px; } }
+@media (min-width: 1400px) { .container { max-width: 1320px; } }
+.py-4 { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+.mb-3 { margin-bottom: 1rem !important; }
+.alert { padding: 1rem; border: 1px solid transparent; border-radius: .375rem; }
+.alert-success { color: #0a3622; background: #d1e7dd; border-color: #a3cfbb; }
